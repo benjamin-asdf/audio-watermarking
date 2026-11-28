@@ -24,7 +24,7 @@ re-recorded, can look it up. Spec and decisions: [SPEC.md](SPEC.md).
 ## Postgres (user-space cluster, port 5439)
 pg_ctl -D ~/.local/share/audio-watermarking/pg -o "-p 5439 -k /tmp" -l ~/.local/share/audio-watermarking/pg.log start
 
-## engine CLI (needs audiowmark, ffmpeg, fpcalc on PATH: engine/bench/setup-gamelap.sh --tools-only)
+## engine CLI (self-contained; the MP3 roundtrip test and tests/e2e.sh use ffmpeg for test inputs)
 (cd engine/wmark && cargo build --release && cargo test --release)
 
 ## server on :8090 (login links are printed to stdout in dev)
