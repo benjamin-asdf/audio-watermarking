@@ -11,6 +11,10 @@ use std::sync::Arc;
 
 const P: usize = BLOCK / FINE_HOP; // fold bins per block (2048)
 const FPT: usize = TU / FINE_HOP; // fold bins per time cell (8)
+/// Time resolution divisor of the coarse search (fold bins per block = P / COARSE_DEC). Kept at
+/// full resolution: 2 and 4 are faster (1 core, 180 s of audio: 3.7 s and 3.1 s against 4.9 s) but
+/// lose weak tracks (112 and 104 hits against 114 on 126 weak-track cases).
+const COARSE_DEC: usize = 1;
 const MIN_SEGMENT: f64 = 0.6;
 const CHUNK_BLOCKS: usize = 4;
 const COARSE_KEEP: usize = 3;
@@ -59,6 +63,8 @@ fn coarse_pairs(sc: &[f64]) -> Vec<(usize, f64, bool)> {
 }
 
 struct Correlator {
+    /// Fold bins per block.
+    p: usize,
     fwd: Arc<dyn realfft::RealToComplex<f32>>,
     inv: Arc<dyn realfft::ComplexToReal<f32>>,
     /// conj(rfft) of each pilot column.
@@ -66,13 +72,14 @@ struct Correlator {
 }
 
 impl Correlator {
-    fn new(n_f: usize) -> Correlator {
+    /// p fold bins per block (P, or P / COARSE_DEC for the coarse search).
+    fn new(n_f: usize, p: usize) -> Correlator {
         let mut planner = RealFftPlanner::<f32>::new();
-        let fwd = planner.plan_fft_forward(P);
-        let inv = planner.plan_fft_inverse(P);
-        let mut cols = vec![vec![0f32; P]; n_f];
+        let fwd = planner.plan_fft_forward(p);
+        let inv = planner.plan_fft_inverse(p);
+        let mut cols = vec![vec![0f32; p]; n_f];
         for c in &layout::get().pilot {
-            cols[c.f][c.t * FPT] += c.s;
+            cols[c.f][c.t * (p / layout::get().n_t)] += c.s;
         }
         let h = cols
             .into_iter()
@@ -82,55 +89,73 @@ impl Correlator {
                 s.iter().map(|z| z.conj()).collect()
             })
             .collect();
-        Correlator { fwd, inv, h }
+        Correlator { p, fwd, inv, h }
     }
 
-    /// Pilot z-score and block offset of a folded segment g (P × n_f).
+    /// Pilot z-score and block offset of a folded segment g (p × n_f).
     fn pilot_z(&self, g: &[f32], n_f: usize) -> (f32, usize) {
-        let mut acc = vec![Complex32::new(0.0, 0.0); P / 2 + 1];
-        let mut col = vec![0f32; P];
+        let p = self.p;
+        let mut acc = vec![Complex32::new(0.0, 0.0); p / 2 + 1];
+        let mut col = vec![0f32; p];
         let mut s = self.fwd.make_output_vec();
+        let mut scratch = self.fwd.make_scratch_vec();
         for f in 0..n_f {
-            for i in 0..P {
+            for i in 0..p {
                 col[i] = g[i * n_f + f];
             }
-            self.fwd.process(&mut col, &mut s).unwrap();
+            self.fwd.process_with_scratch(&mut col, &mut s, &mut scratch).unwrap();
             for (a, (x, h)) in acc.iter_mut().zip(s.iter().zip(&self.h[f])) {
                 *a += x * h;
             }
         }
         acc[0].im = 0.0;
-        acc[P / 2].im = 0.0;
-        let mut sc = vec![0f32; P];
+        acc[p / 2].im = 0.0;
+        let mut sc = vec![0f32; p];
         self.inv.process(&mut acc, &mut sc).unwrap();
-        let mean = sc.iter().map(|&v| v as f64).sum::<f64>() / P as f64;
-        let var = sc.iter().map(|&v| (v as f64 - mean).powi(2)).sum::<f64>() / P as f64;
+        let mean = sc.iter().map(|&v| v as f64).sum::<f64>() / p as f64;
+        let var = sc.iter().map(|&v| (v as f64 - mean).powi(2)).sum::<f64>() / p as f64;
         let std = var.sqrt() + 1e-9;
         let (o, best) = sc.iter().enumerate().fold((0, f32::NEG_INFINITY), |(bo, bv), (i, &v)| if v > bv { (i, v) } else { (bo, bv) });
         (((best as f64 - mean) / std) as f32, o)
     }
 }
 
-/// Fold whitened frames (absolute frame indices `rows`; w holds frames from `base` on) into P
-/// block-phase bins, then average over each time cell (circular box of FPT bins).
-fn fold(w: &[f32], base: usize, rows: std::ops::Range<usize>, n_f: usize, time_scale: f64) -> Vec<f32> {
-    let mut s = vec![0f64; P * n_f];
-    let mut c = vec![0u32; P];
+/// Fold whitened frames (absolute frame indices `rows`; w holds frames from `base` on) into p
+/// block-phase bins, then average over each time cell (circular box of p / n_t bins).
+fn fold(w: &[f32], base: usize, rows: std::ops::Range<usize>, n_f: usize, time_scale: f64, p: usize) -> Vec<f32> {
+    let bin_len = (BLOCK / p) as f64;
+    let cell = p / layout::get().n_t;
+    let mut s = vec![0f64; p * n_f];
+    let mut c = vec![0u32; p];
     for t in rows {
         let pos = (t * FINE_HOP) as f64 * time_scale;
-        let bin = ((pos % BLOCK as f64) / FINE_HOP as f64).floor() as usize % P;
+        let bin = ((pos % BLOCK as f64) / bin_len).floor() as usize % p;
         c[bin] += 1;
-        for f in 0..n_f {
-            s[bin * n_f + f] += w[(t - base) * n_f + f] as f64;
+        let row = &w[(t - base) * n_f..(t - base + 1) * n_f];
+        for (acc, &v) in s[bin * n_f..(bin + 1) * n_f].iter_mut().zip(row) {
+            *acc += v as f64;
         }
     }
-    let f_avg: Vec<f64> = (0..P * n_f).map(|i| if c[i / n_f] > 0 { s[i] / c[i / n_f] as f64 } else { 0.0 }).collect();
-    let mut g = vec![0f32; P * n_f];
-    for f in 0..n_f {
-        let mut run: f64 = (0..FPT).map(|k| f_avg[k * n_f + f]).sum();
-        for i in 0..P {
-            g[i * n_f + f] = (run / FPT as f64) as f32;
-            run += f_avg[((i + FPT) % P) * n_f + f] - f_avg[i * n_f + f];
+    let mut f_avg = s;
+    for (row, &n) in f_avg.chunks_exact_mut(n_f).zip(&c) {
+        if n > 0 {
+            row.iter_mut().for_each(|v| *v /= n as f64);
+        }
+    }
+    // Circular running mean over `cell` bins, all frequency cells of a bin at once (per cell the
+    // sums are taken in the same order as a column-wise loop would).
+    let mut g = vec![0f32; p * n_f];
+    let mut run = vec![0f64; n_f];
+    for k in 0..cell {
+        for (r, &v) in run.iter_mut().zip(&f_avg[k * n_f..(k + 1) * n_f]) {
+            *r += v;
+        }
+    }
+    for i in 0..p {
+        let (add, sub) = (&f_avg[((i + cell) % p) * n_f..][..n_f], &f_avg[i * n_f..(i + 1) * n_f]);
+        for (((o, r), &a), &b) in g[i * n_f..(i + 1) * n_f].iter_mut().zip(run.iter_mut()).zip(add).zip(sub) {
+            *o = (*r / cell as f64) as f32;
+            *r += a - b;
         }
     }
     g
@@ -158,7 +183,7 @@ struct Hyp {
     g: Vec<f32>,
 }
 
-fn sync_chunk(corr: &Correlator, w_by_fs: &[Vec<f32>], base: usize, start: usize, stop: usize, n_f: usize) -> Vec<Hyp> {
+fn sync_chunk(corr: &Correlator, coarse_corr: &Correlator, w_by_fs: &[Vec<f32>], base: usize, start: usize, stop: usize, n_f: usize) -> Vec<Hyp> {
     // Coarse score of a scale pair: pilot z summed over the chunk's blocks, each folded on its own
     // (a coarse time-scale error drifts by more than a cell over several blocks, so they cannot be
     // folded together; summing the z-scores still pulls a weak pilot out of the noise).
@@ -167,27 +192,24 @@ fn sync_chunk(corr: &Correlator, w_by_fs: &[Vec<f32>], base: usize, start: usize
         .map(|b| b..stop.min(b + P))
         .filter(|r| r.start == start || r.len() as f64 >= MIN_SEGMENT * P as f64)
         .collect();
-    let mut coarse: Vec<(f32, usize, f64, bool)> = Vec::new();
-    for (si, ts, in_core) in coarse_pairs(&scales()) {
-        let z = blocks.iter().map(|r| corr.pilot_z(&fold(&w_by_fs[si], base, r.clone(), n_f, ts), n_f).0).sum();
-        coarse.push((z, si, ts, in_core));
-    }
+    let mut coarse: Vec<(f32, usize, f64, bool)> = dsp::par_map(&coarse_pairs(&scales()), |&(si, ts, in_core)| {
+        let z = blocks.iter().map(|r| coarse_corr.pilot_z(&fold(&w_by_fs[si], base, r.clone(), n_f, ts, P / COARSE_DEC), n_f).0).sum();
+        (z, si, ts, in_core)
+    });
     coarse.sort_by(|a, b| b.0.total_cmp(&a.0));
-    let kept = coarse.iter().filter(|c| c.3).take(COARSE_KEEP).chain(coarse.iter().filter(|c| !c.3).take(WIDE_KEEP));
-    let mut hyps: Vec<Hyp> = kept
-        .map(|&(_, si, ts0, _)| {
+    let kept: Vec<_> = coarse.iter().filter(|c| c.3).take(COARSE_KEEP).chain(coarse.iter().filter(|c| !c.3).take(WIDE_KEEP)).copied().collect();
+    let mut hyps: Vec<Hyp> = dsp::par_map(&kept, |&(_, si, ts0, _)| {
             let mut best: Option<Hyp> = None;
             for k in 0..13 {
                 let ts = ts0 - 0.003 + k as f64 * FINE_STEP;
-                let g = fold(&w_by_fs[si], base, start..stop, n_f, ts);
+                let g = fold(&w_by_fs[si], base, start..stop, n_f, ts, P);
                 let (z, o) = corr.pilot_z(&g, n_f);
                 if best.as_ref().is_none_or(|b| z > b.z) {
                     best = Some(Hyp { z, scale: si, o, g });
                 }
             }
             best.unwrap()
-        })
-        .collect();
+        });
     hyps.sort_by(|a, b| b.z.total_cmp(&a.z));
     hyps
 }
@@ -210,7 +232,8 @@ pub fn detect(mono: &[f32]) -> Detection {
     let (frames, rows) = dsp::power_rows(mono, N_FFT, FINE_HOP, lo, hi.min(N_FFT / 2 + 1));
     let n_bins = rows.len() / frames.max(1);
     let poolings: Vec<_> = fs_list.iter().map(|&fs| dsp::cell_pooling(n_f, fs, hi.min(N_FFT / 2 + 1))).collect();
-    let corr = Correlator::new(n_f);
+    let corr = Correlator::new(n_f, P);
+    let coarse_corr = Correlator::new(n_f, P / COARSE_DEC);
     let span = CHUNK_BLOCKS * P;
     let mut starts: Vec<usize> = (0..frames)
         .step_by(span)
@@ -228,14 +251,11 @@ pub fn detect(mono: &[f32]) -> Detection {
         // Whitened cells of this chunk per frequency scale, with MARGIN frames of context: memory
         // stays per chunk, whatever the track length.
         let (base, end) = (s.saturating_sub(MARGIN), frames.min(stop + MARGIN));
-        let w_by_fs: Vec<Vec<f32>> = poolings
-            .iter()
-            .map(|pool| {
-                let e = dsp::log_cells(&rows[base * n_bins..end * n_bins], end - base, lo, pool);
-                dsp::whiten(&e, end - base, n_f, FPT, true)
-            })
-            .collect();
-        let hyps: Vec<Hyp> = sync_chunk(&corr, &w_by_fs, base, s, stop, n_f).into_iter().filter(|h| h.z >= Z_MIN).collect();
+        let w_by_fs: Vec<Vec<f32>> = dsp::par_map(&poolings, |pool| {
+            let e = dsp::log_cells_fast(&rows[base * n_bins..end * n_bins], end - base, lo, pool);
+            dsp::whiten(&e, end - base, n_f, FPT, true)
+        });
+        let hyps: Vec<Hyp> = sync_chunk(&corr, &coarse_corr, &w_by_fs, base, s, stop, n_f).into_iter().filter(|h| h.z >= Z_MIN).collect();
         segments.push(hyps.iter().map(|h| (h.z, fs_list[h.scale])).collect());
         for (i, h) in hyps.iter().enumerate() {
             let sb = soft_bits(&h.g, h.o, n_f);

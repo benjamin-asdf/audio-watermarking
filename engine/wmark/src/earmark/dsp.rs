@@ -6,6 +6,20 @@ use super::{BINS_PER_CELL, BIN_LO};
 use realfft::num_complex::Complex32;
 use realfft::RealFftPlanner;
 
+/// Maps f over items on all cores, results in input order (so parallel and sequential runs give
+/// the same output). Sequential on wasm, where threads are not available.
+pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let threads = if cfg!(target_arch = "wasm32") { 1 } else { std::thread::available_parallelism().map_or(1, |n| n.get()) };
+    let per = items.len().div_ceil(threads.max(1)).max(1);
+    if threads <= 1 || items.len() <= 1 {
+        return items.iter().map(f).collect();
+    }
+    std::thread::scope(|sc| {
+        let handles: Vec<_> = items.chunks(per).map(|part| sc.spawn(|| part.iter().map(&f).collect::<Vec<R>>())).collect();
+        handles.into_iter().flat_map(|h| h.join().expect("worker panicked")).collect()
+    })
+}
+
 /// Periodic Hann (scipy's default for spectral analysis).
 pub fn hann(n: usize) -> Vec<f32> {
     (0..n).map(|i| (0.5 - 0.5 * (2.0 * std::f64::consts::PI * i as f64 / n as f64).cos()) as f32).collect()
@@ -81,6 +95,35 @@ pub fn log_cells(rows: &[f32], frames: usize, bin0: usize, pooling: &[Vec<(usize
     out
 }
 
+/// 10·log10(x) for x > 0, within 1e-4 dB of the exact value: exponent from the float's bits plus
+/// a degree-7 polynomial for log2 of the mantissa. Branch-free, so the compiler can vectorise it;
+/// the detector takes ~30 million of these per minute of audio.
+#[inline]
+pub fn fast_db(x: f32) -> f32 {
+    const C: [f32; 8] = [3.196_978_3e-7, 1.442_652_1, -0.720_386_6, 0.472_499_52, -0.323_115_94, 0.190_420_83, -0.076_848_73, 0.014_778_721];
+    let bits = x.to_bits();
+    let e = ((bits >> 23) & 0xff) as i32 - 127;
+    let t = f32::from_bits((bits & 0x007f_ffff) | 0x3f80_0000) - 1.0;
+    let p = C[0] + t * (C[1] + t * (C[2] + t * (C[3] + t * (C[4] + t * (C[5] + t * (C[6] + t * C[7]))))));
+    (e as f32 + p) * 3.010_3
+}
+
+/// log_cells with fast_db: for the detector, which needs no bit-exactness with the prototype.
+pub fn log_cells_fast(rows: &[f32], frames: usize, bin0: usize, pooling: &[Vec<(usize, f32)>]) -> Vec<f32> {
+    let w = rows.len() / frames.max(1);
+    let n_f = pooling.len();
+    let mut out = vec![0f32; frames * n_f];
+    for t in 0..frames {
+        let r = &rows[t * w..(t + 1) * w];
+        for (j, p) in pooling.iter().enumerate() {
+            let s: f32 = p.iter().map(|&(k, wt)| r[k - bin0] * wt).sum();
+            out[t * n_f + j] = s + 1e-12;
+        }
+    }
+    out.iter_mut().for_each(|v| *v = fast_db(*v));
+    out
+}
+
 /// scipy uniform_filter1d, mode "nearest": window offsets -(size/2) ..= size-1-size/2.
 fn box_axis(a: &[f32], rows: usize, cols: usize, size: usize, along_rows: bool) -> Vec<f32> {
     let (n, m) = if along_rows { (rows, cols) } else { (cols, rows) };
@@ -88,6 +131,25 @@ fn box_axis(a: &[f32], rows: usize, cols: usize, size: usize, along_rows: bool) 
     let left = (size / 2) as isize;
     let right = (size - 1 - size / 2) as isize;
     let mut out = vec![0f32; a.len()];
+    if along_rows {
+        // Same prefix sums, kept for all columns at once: each step is one contiguous row, which
+        // the compiler vectorises (per column the additions and their order are unchanged).
+        let mut ext = vec![0f64; (n + size) * cols];
+        for (k, e) in (-left..n as isize + right).enumerate() {
+            let i = e.clamp(0, n as isize - 1) as usize;
+            let (prev, next) = ext[k * cols..(k + 2) * cols].split_at_mut(cols);
+            for ((nx, &pv), &v) in next.iter_mut().zip(prev.iter()).zip(&a[i * cols..(i + 1) * cols]) {
+                *nx = pv + v as f64;
+            }
+        }
+        for i in 0..n {
+            let (lo, hi) = (&ext[i * cols..(i + 1) * cols], &ext[(i + size) * cols..(i + size + 1) * cols]);
+            for ((o, &h), &l) in out[i * cols..(i + 1) * cols].iter_mut().zip(hi).zip(lo) {
+                *o = ((h - l) / size as f64) as f32;
+            }
+        }
+        return out;
+    }
     let mut ext = vec![0f64; n + size + 1];
     for line in 0..m {
         // Prefix sums over the line extended by edge values.
@@ -189,5 +251,16 @@ mod tests {
         let r = box_axis(&a, 6, 1, 4, true);
         let want = [0.25, 0.75, 1.5, 2.5, 3.5, 4.25];
         assert!(r.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-6), "{r:?}");
+    }
+
+    #[test]
+    fn fast_db_is_within_1e_4_db() {
+        let mut worst = 0f32;
+        let mut x = 1e-12f32;
+        while x < 1e9 {
+            worst = worst.max((super::fast_db(x) - 10.0 * x.log10()).abs());
+            x *= 1.000_37;
+        }
+        assert!(worst < 1e-4, "worst error {worst} dB");
     }
 }

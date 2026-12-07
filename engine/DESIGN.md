@@ -144,10 +144,23 @@ Results, 30 s clips (10 tracks) and 180 s excerpts (4 weakest tracks):
 
 - 62 of the 91 misses on 30 s clips are one track (hornsound; its pilot is borderline even
   unattacked), 13 more are liveset. On 180 s every miss is hornsound.
-- Cost on an Intel Core i5-14600 (20 threads, 62 GB RAM, Linux 7.3, rustc 1.100.1, single process):
-  detect 0.33 s → 1.5 s for 30 s of audio, 1.2 s → 5.8 s for 180 s; peak memory 235 MB for 180 s,
-  unchanged. False accepts are unchanged: the candidate list is still capped at 64 and filtered by
-  the server's HMAC tag.
+- Detect time for 180 s of audio (30 s in brackets), search ±3% before against ±20% now:
+
+  | Machine | before | now |
+  |:--|--:|--:|
+  | Intel Core i5-14600, 20 threads, Linux 7.3, rustc 1.100.1, all cores | 1.2 s (0.33 s) | 1.1 s (0.28 s) |
+  | same, pinned to one core | 1.2 s | 3.7 s |
+  | AMD EPYC-Rome cloud VM, 2 vCPUs, Ubuntu 24.04 | 3.0 s (0.85 s) | 4.3 s (1.06 s), 7.2 s CPU |
+
+  Peak memory 252 MB for 180 s on the VM. Without the performance work below the wide search took
+  5.8 s on one core of the i5.
+- Performance work (`detect.rs`, `dsp.rs`), all checked against the stress benchmark (same hits,
+  cell for cell): coarse search, fine search and whitening run on all cores (`dsp::par_map`, no
+  dependency, sequential on wasm); the time-axis box filter and the fold's running mean work on
+  whole rows; `fast_db` replaces `log10` in the detector (within 1e-4 dB). Tried and dropped: a
+  coarse search at 1/2 or 1/4 time resolution (faster, but loses weak tracks, see `COARSE_DEC`).
+- False accepts are unchanged: the candidate list is still capped at 64 and filtered by the
+  server's HMAC tag.
 
 Open:
 
@@ -158,4 +171,5 @@ Open:
 - **Changes beyond ±20%** ("sped up" re-uploads at +25–30%) are not searched.
 - **Phase-vocoder stretching** without transient handling smears the 23 ms cells; the other five
   stretch algorithms tested do not.
-- Detect time could come back down with a parallel coarse search (the pairs are independent).
+- Detect time on few cores: the coarse search is 373 scale pairs × blocks, each a fold plus 47
+  FFTs; fewer pairs (a smarter search order) is the remaining lever.
