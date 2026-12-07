@@ -1,6 +1,6 @@
 //! Detection (prototype `detect_list`): band log-energies at a fine hop → local 2-D whitening →
 //! fold modulo the block period → pilot circular cross-correlation over a grid of frequency scales
-//! (pitch) and time scales (tempo), coarse then fine → soft bits weighted by pilot strength, summed
+//! (pitch) and time scales (tempo; ±3% jointly, ±20% along the tempo, pitch and speed lines), coarse then fine → soft bits weighted by pilot strength, summed
 //! across chunks → list Viterbi = ranked candidates.
 
 use super::{code, dsp, layout, BINS_PER_CELL, BIN_LO, BLOCK, CODED_BITS, FINE_HOP, N_FFT, TU};
@@ -21,9 +21,41 @@ const Z_MIN: f32 = 4.0;
 const PER_DECODE: usize = 8;
 pub const LIST_SIZE: usize = 64;
 
-/// 0.97 ..= 1.03 in steps of 0.005 (13 values), as the prototype's np.round(np.arange(...), 4).
+const SCALE_STEP: f64 = 0.005;
+/// Inside ±CORE every (frequency scale, time scale) pair is searched, as in the prototype.
+const CORE: f64 = 0.03;
+/// Outside the core, up to ±RANGE, only three lines are searched: tempo (time stretch, fs = 1),
+/// pitch shift (ts = 1) and speed (resampled playback, fs = ts). The full grid at this range costs
+/// ~8× the time and finds nothing more on those three.
+const RANGE: f64 = 0.20;
+/// Sync hypotheses kept from outside the core, on top of COARSE_KEEP from inside: a separate
+/// budget, so the wide search cannot crowd out the hypotheses of unstretched audio.
+const WIDE_KEEP: usize = 2;
+/// Frames of context on each side of a chunk for the whitening filters (9 time cells).
+const MARGIN: usize = 9 * FPT;
+
+fn core(v: f64) -> bool {
+    (v - 1.0).abs() <= CORE + 1e-9
+}
+
+/// 1 - RANGE ..= 1 + RANGE in steps of 0.005 (the core is the prototype's 13 values).
 fn scales() -> Vec<f64> {
-    (0..13).map(|i| ((0.97 + 0.005 * i as f64) * 1e4).round() / 1e4).collect()
+    let n = (RANGE / SCALE_STEP).round() as i64;
+    (-n..=n).map(|i| ((1.0 + SCALE_STEP * i as f64) * 1e4).round() / 1e4).collect()
+}
+
+/// Coarse (frequency scale index, time scale, in core) triples.
+fn coarse_pairs(sc: &[f64]) -> Vec<(usize, f64, bool)> {
+    let mut pairs = Vec::new();
+    for (si, &fs) in sc.iter().enumerate() {
+        for &ts in sc {
+            let in_core = core(fs) && core(ts);
+            if in_core || fs == 1.0 || ts == 1.0 || fs == ts {
+                pairs.push((si, ts, in_core));
+            }
+        }
+    }
+    pairs
 }
 
 struct Correlator {
@@ -79,9 +111,9 @@ impl Correlator {
     }
 }
 
-/// Fold whitened frames (absolute frame index start + i) into P block-phase bins, then average
-/// over each time cell (circular box of FPT bins).
-fn fold(w: &[f32], rows: std::ops::Range<usize>, n_f: usize, time_scale: f64) -> Vec<f32> {
+/// Fold whitened frames (absolute frame indices `rows`; w holds frames from `base` on) into P
+/// block-phase bins, then average over each time cell (circular box of FPT bins).
+fn fold(w: &[f32], base: usize, rows: std::ops::Range<usize>, n_f: usize, time_scale: f64) -> Vec<f32> {
     let mut s = vec![0f64; P * n_f];
     let mut c = vec![0u32; P];
     for t in rows {
@@ -89,7 +121,7 @@ fn fold(w: &[f32], rows: std::ops::Range<usize>, n_f: usize, time_scale: f64) ->
         let bin = ((pos % BLOCK as f64) / FINE_HOP as f64).floor() as usize % P;
         c[bin] += 1;
         for f in 0..n_f {
-            s[bin * n_f + f] += w[t * n_f + f] as f64;
+            s[bin * n_f + f] += w[(t - base) * n_f + f] as f64;
         }
     }
     let f_avg: Vec<f64> = (0..P * n_f).map(|i| if c[i / n_f] > 0 { s[i] / c[i / n_f] as f64 } else { 0.0 }).collect();
@@ -126,25 +158,28 @@ struct Hyp {
     g: Vec<f32>,
 }
 
-fn sync_chunk(corr: &Correlator, w_by_fs: &[Vec<f32>], start: usize, stop: usize, n_f: usize) -> Vec<Hyp> {
-    let coarse_ts = scales();
-    let first = start..stop.min(start + P);
-    let mut coarse: Vec<(f32, usize, f64)> = Vec::new();
-    for (si, w) in w_by_fs.iter().enumerate() {
-        for &ts in &coarse_ts {
-            let (z, _) = corr.pilot_z(&fold(w, first.clone(), n_f, ts), n_f);
-            coarse.push((z, si, ts));
-        }
+fn sync_chunk(corr: &Correlator, w_by_fs: &[Vec<f32>], base: usize, start: usize, stop: usize, n_f: usize) -> Vec<Hyp> {
+    // Coarse score of a scale pair: pilot z summed over the chunk's blocks, each folded on its own
+    // (a coarse time-scale error drifts by more than a cell over several blocks, so they cannot be
+    // folded together; summing the z-scores still pulls a weak pilot out of the noise).
+    let blocks: Vec<std::ops::Range<usize>> = (start..stop)
+        .step_by(P)
+        .map(|b| b..stop.min(b + P))
+        .filter(|r| r.start == start || r.len() as f64 >= MIN_SEGMENT * P as f64)
+        .collect();
+    let mut coarse: Vec<(f32, usize, f64, bool)> = Vec::new();
+    for (si, ts, in_core) in coarse_pairs(&scales()) {
+        let z = blocks.iter().map(|r| corr.pilot_z(&fold(&w_by_fs[si], base, r.clone(), n_f, ts), n_f).0).sum();
+        coarse.push((z, si, ts, in_core));
     }
     coarse.sort_by(|a, b| b.0.total_cmp(&a.0));
-    let mut hyps: Vec<Hyp> = coarse
-        .iter()
-        .take(COARSE_KEEP)
-        .map(|&(_, si, ts0)| {
+    let kept = coarse.iter().filter(|c| c.3).take(COARSE_KEEP).chain(coarse.iter().filter(|c| !c.3).take(WIDE_KEEP));
+    let mut hyps: Vec<Hyp> = kept
+        .map(|&(_, si, ts0, _)| {
             let mut best: Option<Hyp> = None;
             for k in 0..13 {
                 let ts = ts0 - 0.003 + k as f64 * FINE_STEP;
-                let g = fold(&w_by_fs[si], start..stop, n_f, ts);
+                let g = fold(&w_by_fs[si], base, start..stop, n_f, ts);
                 let (z, o) = corr.pilot_z(&g, n_f);
                 if best.as_ref().is_none_or(|b| z > b.z) {
                     best = Some(Hyp { z, scale: si, o, g });
@@ -171,15 +206,10 @@ pub fn detect(mono: &[f32]) -> Detection {
     let fs_list = scales();
     // Bins needed by the widest frequency scale.
     let lo = ((BIN_LO as f64) * fs_list[0]).floor() as usize;
-    let hi = (((BIN_LO + BINS_PER_CELL * n_f) as f64) * fs_list[12]).ceil() as usize + 1;
+    let hi = (((BIN_LO + BINS_PER_CELL * n_f) as f64) * fs_list[fs_list.len() - 1]).ceil() as usize + 1;
     let (frames, rows) = dsp::power_rows(mono, N_FFT, FINE_HOP, lo, hi.min(N_FFT / 2 + 1));
-    let w_by_fs: Vec<Vec<f32>> = fs_list
-        .iter()
-        .map(|&fs| {
-            let e = dsp::log_cells(&rows, frames, lo, &dsp::cell_pooling(n_f, fs, hi.min(N_FFT / 2 + 1)));
-            dsp::whiten(&e, frames, n_f, FPT, true)
-        })
-        .collect();
+    let n_bins = rows.len() / frames.max(1);
+    let poolings: Vec<_> = fs_list.iter().map(|&fs| dsp::cell_pooling(n_f, fs, hi.min(N_FFT / 2 + 1))).collect();
     let corr = Correlator::new(n_f);
     let span = CHUNK_BLOCKS * P;
     let mut starts: Vec<usize> = (0..frames)
@@ -194,7 +224,18 @@ pub fn detect(mono: &[f32]) -> Detection {
     let mut decoded: Vec<(f32, Vec<u8>, f32)> = Vec::new();
     let mut segments = Vec::new();
     for s in starts {
-        let hyps: Vec<Hyp> = sync_chunk(&corr, &w_by_fs, s, frames.min(s + span), n_f).into_iter().filter(|h| h.z >= Z_MIN).collect();
+        let stop = frames.min(s + span);
+        // Whitened cells of this chunk per frequency scale, with MARGIN frames of context: memory
+        // stays per chunk, whatever the track length.
+        let (base, end) = (s.saturating_sub(MARGIN), frames.min(stop + MARGIN));
+        let w_by_fs: Vec<Vec<f32>> = poolings
+            .iter()
+            .map(|pool| {
+                let e = dsp::log_cells(&rows[base * n_bins..end * n_bins], end - base, lo, pool);
+                dsp::whiten(&e, end - base, n_f, FPT, true)
+            })
+            .collect();
+        let hyps: Vec<Hyp> = sync_chunk(&corr, &w_by_fs, base, s, stop, n_f).into_iter().filter(|h| h.z >= Z_MIN).collect();
         segments.push(hyps.iter().map(|h| (h.z, fs_list[h.scale])).collect());
         for (i, h) in hyps.iter().enumerate() {
             let sb = soft_bits(&h.g, h.o, n_f);

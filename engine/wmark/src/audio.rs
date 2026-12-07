@@ -99,16 +99,18 @@ pub fn resample(x: &[f32], from: u32, to: u32) -> Result<Vec<f32>> {
     let mut r = FftFixedIn::<f32>::new(from as usize, to as usize, chunk, 2, 1)?;
     let delay = r.output_delay();
     let want = (x.len() as f64 * to as f64 / from as f64).round() as usize;
-    let mut out = Vec::with_capacity(want + delay + chunk);
+    let mut out = Vec::with_capacity(want + delay + 2 * chunk);
+    // Full chunks only; the tail and the filter flush are zero-padded chunks. (process_partial
+    // fails with "Insufficient buffer size 0" when it is handed an empty tail, i.e. whenever the
+    // input length is a multiple of the chunk.)
     let mut pos = 0;
-    while pos + chunk <= x.len() {
-        out.extend_from_slice(&r.process(&[&x[pos..pos + chunk]], None)?[0]);
-        pos += chunk;
-    }
-    out.extend_from_slice(&r.process_partial(Some(&[&x[pos..]]), None)?[0]);
-    // Flush the filter so the tail is complete.
+    let mut buf = vec![0f32; chunk];
     while out.len() < want + delay {
-        out.extend_from_slice(&r.process_partial::<&[f32]>(None, None)?[0]);
+        let n = chunk.min(x.len().saturating_sub(pos));
+        buf[..n].copy_from_slice(&x[pos..pos + n]);
+        buf[n..].fill(0.0);
+        out.extend_from_slice(&r.process(&[&buf[..]], None)?[0]);
+        pos += n;
     }
     Ok(out[delay..delay + want].to_vec())
 }
@@ -182,4 +184,22 @@ pub fn fingerprint(a: &Audio) -> Result<Vec<i64>> {
     }
     p.finish();
     Ok(p.fingerprint().iter().map(|&v| v as i64).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    /// Lengths around chunk multiples and the long 48 kHz case that used to fail.
+    #[test]
+    fn resample_handles_any_length() {
+        for (from, n) in [(48_000u32, 8_640_000usize), (48_000, 1_440_000), (96_000, 17_280_000 / 4), (32_000, 1024 * 50), (16_000, 1024 * 50 + 1), (8_000, 1023), (48_000, 0)] {
+            let x: Vec<f32> = (0..n).map(|i| (i as f32 * 0.05).sin() * 0.5).collect();
+            let y = super::resample(&x, from, 44_100).unwrap_or_else(|e| panic!("{from} Hz, {n} samples: {e}"));
+            assert_eq!(y.len(), (n as f64 * 44_100.0 / from as f64).round() as usize, "{from} Hz, {n} samples");
+            // A 0.05 rad/sample sine keeps its amplitude away from the edges.
+            if n > 10_000 {
+                let peak = y[y.len() / 4..y.len() / 2].iter().fold(0f32, |m, v| m.max(v.abs()));
+                assert!((peak - 0.5).abs() < 0.01, "{from} Hz, {n} samples: peak {peak}");
+            }
+        }
+    }
 }

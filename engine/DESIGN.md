@@ -39,8 +39,9 @@ Patents on the 1996–2003 techniques have expired (20-year term). Do a proper c
    This is the main robustness gain over plain additive spread spectrum.
 5. **Pilot instead of sync blocks.** A quarter of the tiles in each block carry a known
    pseudo-random pilot. The detector correlates the pilot against the log-spectrogram with FFTs
-   along time, which finds block starts quickly. The same correlation is run over a small grid of
-   time-scale (tempo ±3%) and frequency-scale (pitch ±3%) factors. This is our answer to tempo,
+   along time, which finds block starts quickly. The same correlation is run over a grid of
+   time-scale (tempo) and frequency-scale (pitch) factors: every pair within ±3%, and out to ±20%
+   along the tempo, pitch and speed lines (Status 2026-12-07). This is our answer to tempo,
    pitch and speed changes (audiowmark: 0% on those).
 6. **Coding.** 128-bit payload, tail-biting convolutional code K=7 rate 1/3, soft-decision
    **list** Viterbi. The server's 61-bit HMAC tag (see `server/src/wm/payload.clj`) turns list
@@ -97,3 +98,64 @@ for the analysis copy, hound/flacenc output, rusty-chromaprint). No audiowmark, 
   with earlier fingerprints keep working.
 - flacenc writes the short last frame's size as STREAMINFO's minimum block size; `audio::write`
   patches it (else symphonia and `flac -t` miscount samples).
+
+## Status 2026-12-07 (wide tempo/pitch search, stress benchmark)
+
+`bench/stress_rust.py` pushes the Rust CLI past the standard attack list: 143 manipulations on the
+10 × 30 s corpus (`results/earmark_rust_stress.csv`) and 94 of them on 180 s excerpts of the four
+weakest tracks (`results/earmark_rust_stress_long.csv`). A hit = the payload is among the candidates.
+
+Detector changes that came out of it (`wmark/src/earmark/detect.rs`):
+
+- **Search range.** Before: every (frequency scale, time scale) pair within ±3%, so anything beyond
+  failed completely (tempo ±4%, speed ±5%, pitch ±1 st: 0/10). Now the ±3% grid plus ±20% along
+  three lines: time stretch (pitch kept), pitch shift (tempo kept), speed (both move together).
+  The full ±10% grid was tried: 8× the detect time and no better on those three.
+- **Separate hypothesis budget** for the wide lines (2, on top of 3 from the core), so the wide
+  search cannot crowd out the hypotheses of unstretched audio.
+- **Coarse score summed over the blocks of a chunk** instead of taken from the first block. This is
+  what makes weak tracks survive stretching, and it also lifted Opus 24/32 from 7–8/10 to 10/10.
+- **Whitening per chunk**, so memory does not grow with the number of frequency scales (81 now).
+- **Resampler fix** (`wmark/src/audio.rs`): files at a rate other than 44.1 kHz whose length is a
+  multiple of 1024 samples failed with a rubato error in embed and detect. Covered by a unit test.
+
+Results, 30 s clips (10 tracks) and 180 s excerpts (4 weakest tracks):
+
+| Manipulation | 30 s clips | 180 s excerpts |
+|:--|:--|:--|
+| MP3 320–48 kbit/s CBR, VBR V5/V9, 64 mono | 10/10 each | 4/4 each |
+| AAC 128, 64; Opus 64, 32, 24; WMA 64 | 10/10 each | 4/4 each |
+| Vorbis 64 | 9/10 | 4/4 |
+| Chains ending at 64 kbit/s (8 chains, 2–4 conversions) | 6 × 10/10, 2 × 9/10 | 4/4 each |
+| Below 64: MP3 32 / AAC 48 / AAC 32 / Opus 16 | 4/10, 9/10, 7/10, 9/10 | 1/4, 3/4, 3/4, 4/4 |
+| Sample rate 96, 48, 32, 24, 22.05, 16, 11.025 kHz; 16 and 8 bit; rate chain | 10/10 each | 4/4 each |
+| Sample rate 8 kHz | 9/10 | 4/4 |
+| 32 / 22.05 kHz MP3 64; 48 kHz Opus 64; 16 kHz mono Opus 64 | 10/10 each | 4/4 each |
+| Speed (resampled playback) ±1% … ±20% | 10/10, two points 9/10 | 4/4 (±10, ±20) |
+| Time stretch ±5/10/20%: Rubber Band R3 | 9–10/10 | 4/4 |
+| Time stretch ±5/10/20%: Signalsmith Stretch | 9–10/10 | 4/4 |
+| Time stretch ±5/10/20%: Rubber Band R2 | 8–10/10 | 4/4 |
+| Time stretch ±5/10/20%: ffmpeg atempo | 9/10 | 4/4, +10%: 3/4 |
+| Time stretch ±5/10/20%: WSOLA (audiotsm) | 8–9/10 | 4/4, −10/−20%: 3/4 |
+| Time stretch ±5/10/20%: plain phase vocoder (librosa) | 7–9/10 | 3/4, −20%: 4/4 |
+| Pitch shift ±0.5 … ±3 st (ffmpeg), ±1 … ±3 st (Rubber Band R3) | 8–10/10 | R3: 4/4 |
+| Stretch 10% then MP3 64 / AAC 64 | 9/10 each | 4/4 each |
+| Speed +6% and pitch −0.5 st together (off the three lines) | 0/10 | not run |
+
+- 62 of the 91 misses on 30 s clips are one track (hornsound; its pilot is borderline even
+  unattacked), 13 more are liveset. On 180 s every miss is hornsound.
+- Cost on an Intel Core i5-14600 (20 threads, 62 GB RAM, Linux 7.3, rustc 1.100.1, single process):
+  detect 0.33 s → 1.5 s for 30 s of audio, 1.2 s → 5.8 s for 180 s; peak memory 235 MB for 180 s,
+  unchanged. False accepts are unchanged: the candidate list is still capped at 64 and filtered by
+  the server's HMAC tag.
+
+Open:
+
+- **Weak hosts.** Tracks with little energy in the 775 Hz – 4.8 kHz band (hornsound) lose the mark
+  first under every manipulation. An embed-time check (pilot z after a simulated 64 kbit/s
+  round trip) with a per-track strength increase would address this, at some SNR cost.
+- **Combined speed and pitch changes** off the three lines beyond ±3% are not searched.
+- **Changes beyond ±20%** ("sped up" re-uploads at +25–30%) are not searched.
+- **Phase-vocoder stretching** without transient handling smears the 23 ms cells; the other five
+  stretch algorithms tested do not.
+- Detect time could come back down with a parallel coarse search (the pairs are independent).
