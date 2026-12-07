@@ -1,0 +1,10 @@
+## Installed by infra/backup-setup.sh as /etc/systemd/system/earmark-backup.service.
+[Unit]
+Description=Earmark backup (database + payload secret, encrypted, to the backup host)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/earmark/bin/backup.sh
+TimeoutStartSec=600

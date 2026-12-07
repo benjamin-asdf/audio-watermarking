@@ -34,6 +34,10 @@ the page's `<base href>`, so UI assets, API calls and client routes resolve unde
 | `logs.sh` | Tail `/opt/earmark/log/app.log` |
 | `remote/earmark.service` | systemd unit (all non-secret config as `Environment=`) |
 | `remote/origin-earmark.conf` | Hetzner nginx location |
+| `backup-setup.sh` | One-time, idempotent setup of the nightly backup (see Backup) |
+| `backup-status.sh` | Last run, next run, newest files on the backup host |
+| `remote/backup.sh`, `remote/earmark-backup.{service,timer}` | The nightly job on the app server |
+| `remote/backup-receive.sh` | Forced command of the backup key on the backup host |
 
 ## Server layout
 
@@ -48,8 +52,8 @@ the page's `<base href>`, so UI assets, API calls and client routes resolve unde
 | `/opt/earmark/venv` | `opentimestamps-client` 0.8.0 (`ots`) |
 | `/usr/local/bin/audiowmark` | built from the 0.6.5 tag, source in `/usr/local/src/audiowmark` |
 
-**Back up `payload-secret` and the `earmark` database.** Without the secret no mark can be verified
-again: every artist would have to re-mark their tracks. Not set up yet (open item below).
+**`payload-secret` and the `earmark` database are backed up nightly** (see Backup). Without the
+secret no mark can be verified again: every artist would have to re-mark their tracks.
 
 ## Commands
 
@@ -113,6 +117,14 @@ Desktop app pointed at production: `EARMARK_API=https://benjamin-schwerdtner.de/
   marking verified after the deploy. Bootstrap still installs audiowmark/ffmpeg/chromaprint; nothing
   uses them any more.
 
+- **2026-12-07**: Nightly encrypted backup to the linode (`infra/backup-setup.sh`). First run stored
+  a 35 kB file (database 8 MB on disk); its GPG recipient is the owner's encryption subkey, and the
+  backup key was refused when it tried to run `ls`/`cat` on the backup host.
+
+- **2026-12-07**: Engine with the ±20% tempo/pitch/speed search and the resampler fix
+  (engine/DESIGN.md, Status 2026-12-07). Detect of a 3-minute track on this box: 4.3 s (was 3.0 s),
+  using both vCPUs, peak 252 MB. Smoke test after the deploy: `verified` / `no-watermark`.
+
 ## Mail
 
 | | |
@@ -120,6 +132,30 @@ Desktop app pointed at production: `EARMARK_API=https://benjamin-schwerdtner.de/
 | Transport | `wm.mail` (Jakarta Mail / Angus 2.0.5), chosen by `WM_SMTP_HOST`; unset = log only (dev) |
 | Config | unit: `WM_SMTP_HOST`, `WM_SMTP_PORT`, `WM_SMTP_USER`, `WM_MAIL_FROM`; `.env`: `WM_SMTP_PASSWORD` |
 | Rotate the password | `pass generate -f earmark-smtp-pw`, `~/repos/ftlm-mail/deploy.sh passwd earmark` (with `PASSWORD_FILE`), rewrite the `.env` line, restart |
+
+## Backup
+
+Nightly at 03:20 UTC (`earmark-backup.timer`, catches up after downtime) the app server runs
+`/opt/earmark/bin/backup.sh`: `pg_dump -Fc earmark` plus `payload-secret`, tarred, encrypted with GPG
+to the owner's public key (`BACKUP_GPG_FPR` in `deploy.env`) and streamed over ssh to
+`earmark-backup@benjamin-schwerdtner.de:backups/earmark-<UTC time>.tar.gpg` on the linode.
+
+- Plaintext exists only on tmpfs (`/run`) during the run. The backup host stores ciphertext only;
+  the private key is on neither server.
+- The app server's key (`/opt/earmark/backup/id_ed25519`) is bound to a forced command that writes
+  one new file per connection: it cannot read, overwrite or delete older backups. Files older than
+  30 days are pruned; at 200 files the receiver refuses.
+- Status: `infra/backup-status.sh`. A failed run shows as `Result=exit-code` there and in
+  `journalctl -u earmark-backup`; nothing sends an alert yet.
+
+Restore (on a machine that holds the private key):
+
+```sh
+ssh root@<backup host> 'cat /home/earmark-backup/backups/earmark-<UTC time>.tar.gpg' | gpg -d | tar -x
+## → earmark.pgdump, payload-secret
+pg_restore --clean --if-exists -d earmark earmark.pgdump      # as postgres, service stopped
+install -o earmark -g earmark -m 600 payload-secret /opt/earmark/data/payload-secret
+```
 
 ## Rollback
 
@@ -131,9 +167,9 @@ Desktop app pointed at production: `EARMARK_API=https://benjamin-schwerdtner.de/
 
 ## Open
 
-- **Backups** of `payload-secret` and the database (e.g. a nightly `pg_dump` and the secret to an
-  off-box location).
-- **Memory.** summerfest (-Xmx1024m) and earmark (-Xmx512m) share 3.8 GB; a detect also runs
-  ffmpeg + audiowmark (~100–300 MB per request). Two detects in parallel are fine; many are not
-  (no queue yet).
+- **Restore drill.** The backup's recipient key and the write-only key restriction are verified; a
+  full decrypt + `pg_restore` into a scratch database has not been done yet.
+- **Backup alerting.** A failed nightly run is only visible in `infra/backup-status.sh`.
+- **Memory.** summerfest (-Xmx1024m) and earmark (-Xmx512m) share 3.8 GB; each detect starts a
+  `wmark` subprocess and there is no queue yet.
 - A Hetzner Cloud project of its own once it has users ("partymaker" for now).

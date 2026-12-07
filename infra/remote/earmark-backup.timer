@@ -1,0 +1,11 @@
+## Installed by infra/backup-setup.sh as /etc/systemd/system/earmark-backup.timer.
+[Unit]
+Description=Nightly Earmark backup
+
+[Timer]
+OnCalendar=*-*-* 03:20:00 UTC
+RandomizedDelaySec=600
+Persistent=true
+
+[Install]
+WantedBy=timers.target
