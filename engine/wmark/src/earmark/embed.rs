@@ -1,7 +1,7 @@
 //! Embedding (prototype `embed`): cell gains are planned on the 44.1 kHz mono analysis copy, then
 //! applied to every channel of the original at its own sample rate.
 
-use super::{code, dsp, layout, ALPHA, ALPHA_MAX, BINS_PER_CELL, BIN_LO, HOP, ISS_LAMBDA, N_FFT, SILENCE_REL_DB, SR, TU};
+use super::{code, detect, dsp, layout, ALPHA, ALPHA_MAX, BINS_PER_CELL, BIN_LO, HOP, ISS_LAMBDA, N_FFT, SILENCE_REL_DB, SR, TU};
 
 /// Planned gains in dB: n_tc time cells × n_f frequency cells.
 pub struct Plan {
@@ -10,8 +10,10 @@ pub struct Plan {
     pub delta: Vec<f32>,
 }
 
-/// mono: 44.1 kHz analysis signal. payload: PAYLOAD_BITS bits.
-pub fn plan(mono: &[f32], payload: &[u8]) -> Plan {
+/// mono: 44.1 kHz analysis signal. payload: PAYLOAD_BITS bits. strength: 1.0 = the standard ±ALPHA dB
+/// (pilot, data amplitude and its clamp all scale with it).
+pub fn plan(mono: &[f32], payload: &[u8], strength: f32) -> Plan {
+    let (alpha, alpha_max) = (ALPHA * strength, ALPHA_MAX * strength);
     let l = layout::get();
     let n_f = l.n_f;
     let n = mono.len();
@@ -41,7 +43,7 @@ pub fn plan(mono: &[f32], payload: &[u8]) -> Plan {
         let base = k * n_t;
         for c in &l.pilot {
             if base + c.t < n_tc {
-                delta[(base + c.t) * n_f + c.f] = ALPHA * c.s;
+                delta[(base + c.t) * n_f + c.f] = alpha * c.s;
             }
         }
         for (bit, chips) in l.data.iter().enumerate() {
@@ -53,7 +55,7 @@ pub fn plan(mono: &[f32], payload: &[u8]) -> Plan {
                 }
             }
             let proj = sum / count.max(1) as f32;
-            let amp = (ALPHA * target[bit] - ISS_LAMBDA * proj).clamp(-ALPHA_MAX, ALPHA_MAX);
+            let amp = (alpha * target[bit] - ISS_LAMBDA * proj).clamp(-alpha_max, alpha_max);
             for c in chips {
                 if base + c.t < n_tc {
                     delta[(base + c.t) * n_f + c.f] = c.s * amp;
@@ -69,6 +71,33 @@ pub fn plan(mono: &[f32], payload: &[u8]) -> Plan {
         }
     }
     Plan { n_tc, n_f, delta }
+}
+
+/// Strengths tried in order by `plan_adaptive`.
+pub const STRENGTHS: [f32; 5] = [1.0, 1.25, 1.5, 1.75, 2.0];
+/// Pilot z (per chunk of 4 blocks, clean marked signal) that `plan_adaptive` asks for. Typical
+/// tracks reach 9–13 at strength 1; the tracks that lose the mark first under codecs and time
+/// stretching sit at 6–7.
+pub const PILOT_Z_TARGET: f32 = 9.0;
+
+/// The plan at the lowest strength whose mark reads back with enough margin: the plan is applied
+/// to the analysis signal and the pilot is measured at the known alignment (median over chunks).
+/// Tracks that hold the mark well stay at strength 1; weak hosts get up to 2. Signals shorter than
+/// a chunk have a proportionally lower target. Returns (plan, strength, pilot z).
+pub fn plan_adaptive(mono: &[f32], payload: &[u8]) -> (Plan, f32, f32) {
+    let target = PILOT_Z_TARGET * (mono.len() as f32 / (4 * super::BLOCK) as f32).sqrt().min(1.0);
+    let mut last = None;
+    for strength in STRENGTHS {
+        let p = plan(mono, payload, strength);
+        let mut z = detect::pilot_strength(&apply(&p, mono, SR as u32));
+        z.sort_by(f32::total_cmp);
+        let z = z.get(z.len() / 2).copied().unwrap_or(0.0);
+        last = Some((p, strength, z));
+        if z >= target {
+            break;
+        }
+    }
+    last.unwrap()
 }
 
 /// Applies the plan to one channel sampled at `sr`. At 44.1 kHz this is the prototype exactly

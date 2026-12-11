@@ -214,6 +214,33 @@ fn sync_chunk(corr: &Correlator, coarse_corr: &Correlator, w_by_fs: &[Vec<f32>],
     hyps
 }
 
+/// Pilot z of each full chunk (CHUNK_BLOCKS blocks; of the whole signal when it is shorter) at the
+/// known alignment: no scale search, block start at sample 0. Used at embed time on the freshly
+/// marked analysis signal to tell how much margin the mark has on this track.
+pub fn pilot_strength(mono: &[f32]) -> Vec<f32> {
+    let n_f = layout::get().n_f;
+    let hi = BIN_LO + BINS_PER_CELL * n_f + 1;
+    let (frames, rows) = dsp::power_rows(mono, N_FFT, FINE_HOP, BIN_LO, hi);
+    if frames == 0 {
+        return Vec::new();
+    }
+    let n_bins = rows.len() / frames;
+    let pool = dsp::cell_pooling(n_f, 1.0, hi);
+    let corr = Correlator::new(n_f, P);
+    let span = CHUNK_BLOCKS * P;
+    let mut starts: Vec<usize> = (0..frames).step_by(span).filter(|&s| s + span <= frames).collect();
+    if starts.is_empty() {
+        starts.push(0);
+    }
+    dsp::par_map(&starts, |&s| {
+        let stop = frames.min(s + span);
+        let (base, end) = (s.saturating_sub(MARGIN), frames.min(stop + MARGIN));
+        let e = dsp::log_cells_fast(&rows[base * n_bins..end * n_bins], end - base, BIN_LO, &pool);
+        let w = dsp::whiten(&e, end - base, n_f, FPT, true);
+        corr.pilot_z(&fold(&w, base, s..stop, n_f, 1.0, P), n_f).0
+    })
+}
+
 pub struct Detection {
     /// Candidate payloads (bits), best first.
     pub candidates: Vec<Vec<u8>>,

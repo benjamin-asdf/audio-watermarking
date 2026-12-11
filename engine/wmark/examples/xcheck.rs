@@ -28,14 +28,14 @@ fn main() {
     match a[1].as_str() {
         "plan" => {
             let (ch, _) = read(&a[2]);
-            let p = embed::plan(&mono(&ch), &bits_from_hex(&a[3]).unwrap());
+            let p = embed::plan(&mono(&ch), &bits_from_hex(&a[3]).unwrap(), 1.0);
             let bytes: Vec<u8> = p.delta.iter().flat_map(|v| v.to_le_bytes()).collect();
             std::fs::write(&a[4], bytes).unwrap();
             println!("{} {}", p.n_tc, p.n_f);
         }
         "embed" => {
             let (ch, sr) = read(&a[2]);
-            let p = embed::plan(&mono(&ch), &bits_from_hex(&a[4]).unwrap());
+            let p = embed::plan(&mono(&ch), &bits_from_hex(&a[4]).unwrap(), 1.0);
             let out: Vec<Vec<f32>> = ch.iter().map(|c| embed::apply(&p, c, sr)).collect();
             let spec = hound::WavSpec { channels: ch.len() as u16, sample_rate: sr, bits_per_sample: 32, sample_format: hound::SampleFormat::Float };
             let mut w = hound::WavWriter::create(&a[3], spec).unwrap();

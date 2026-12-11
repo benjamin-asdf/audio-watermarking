@@ -97,6 +97,11 @@ fn embed_reports_and_detects_lossless() {
         assert_eq!(r.sha256.len(), 64);
         assert!(!r.fingerprint.is_empty());
         assert!((r.duration - SECONDS).abs() < 0.01, "duration {}", r.duration);
+        // Adaptive strength: the lowest step that reaches the pilot target, or the maximum.
+        use wmark::earmark::embed::{PILOT_Z_TARGET, STRENGTHS};
+        let target = PILOT_Z_TARGET * ((SECONDS * 44_100.0 / (4 * wmark::earmark::BLOCK) as f64) as f32).sqrt().min(1.0);
+        assert!(STRENGTHS.contains(&r.strength), "strength {}", r.strength);
+        assert!(r.pilot_z >= target || r.strength == STRENGTHS[STRENGTHS.len() - 1], "strength {} pilot z {}", r.strength, r.pilot_z);
 
         let a = audio::decode(&marked).unwrap();
         assert_eq!((a.sample_rate, a.channels.len(), a.bits), (SR, 2, Some(16)), "{out} keeps format");

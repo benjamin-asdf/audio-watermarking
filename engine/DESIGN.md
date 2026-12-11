@@ -164,12 +164,41 @@ Results, 30 s clips (10 tracks) and 180 s excerpts (4 weakest tracks):
 
 Open:
 
-- **Weak hosts.** Tracks with little energy in the 775 Hz – 4.8 kHz band (hornsound) lose the mark
-  first under every manipulation. An embed-time check (pilot z after a simulated 64 kbit/s
-  round trip) with a per-track strength increase would address this, at some SNR cost.
+- **Weak hosts**: addressed by the adaptive embed strength (Status 2026-12-11).
 - **Combined speed and pitch changes** off the three lines beyond ±3% are not searched.
-- **Changes beyond ±20%** ("sped up" re-uploads at +25–30%) are not searched.
+- **Changes beyond ±20%** are not searched (decided 2026-12-11: not needed).
 - **Phase-vocoder stretching** without transient handling smears the 23 ms cells; the other five
   stretch algorithms tested do not.
 - Detect time on few cores: the coarse search is 373 scale pairs × blocks, each a fold plus 47
   FFTs; fewer pairs (a smarter search order) is the remaining lever.
+
+## Status 2026-12-11 (adaptive embed strength)
+
+Most misses in the stress benchmark came from two tracks whose mark is weak even unattacked: pilot
+z of the first 4-block chunk 6.3 (hornsound) and 7.2 (liveset) against 9.2–12.6 for the other
+eight. The clean pilot z predicts who fails first, so the embedder now measures it
+(`embed::plan_adaptive`, `detect::pilot_strength`):
+
+- Plan at strength 1, apply to the analysis signal, measure the pilot z per chunk at the known
+  alignment (no scale search, so it is cheap; it equals the full detector's z on these tracks).
+- If the median over chunks is below 9.0, replan at 1.25, 1.5, 1.75, 2.0 and stop at the first
+  strength that reaches it. Strength scales the pilot, the data amplitude and its clamp alike.
+- `wmark embed` reports `strength` and `pilot_z`.
+
+Result (`results/earmark_rust_stress_adaptive.csv`, `..._long_adaptive.csv`):
+
+| | before | adaptive |
+|:--|:--|:--|
+| 30 s clips, 10 tracks × 144 cases: misses | 91 | 18 |
+| of those on hornsound / liveset | 62 / 13 | 1 / 1 |
+| 180 s excerpts, 4 tracks × 69 cases: misses | 8 | 0 |
+
+- Strength chosen on 30 s clips: 1.75 (hornsound), 1.5 (liveset), 1.0 for the other eight, whose
+  output is unchanged. SNR of the two: 32.2 → 28.6 dB and 24.1 → 21.4 dB. On the 180 s excerpts
+  only hornsound is raised (1.25).
+- The 18 remaining misses: 10 are the combined speed +6% and pitch −0.5 st case (not searched),
+  4 are MP3 32 kbit/s, 1 AAC 32, 1 chain ending in Opus 32, 2 plain phase vocoder on one track.
+- Embed time is unchanged within noise (0.4–1.1 s per 30 s clip, four in parallel).
+- The 180 s excerpts were cut again for this run (same sources and start times); the "before"
+  column is the earlier run restricted to the same 69 cases.
+- Not done: a listening check of the two raised tracks at 1.5–1.75.

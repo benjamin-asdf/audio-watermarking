@@ -22,6 +22,10 @@ pub struct EmbedReport {
     pub payload: String,
     /// The output was re-read and the payload found again.
     pub verified: bool,
+    /// Embed strength chosen for this track (1.0 = standard, up to 2.0 for tracks that hold the mark badly).
+    pub strength: f32,
+    /// Pilot z of the mark at that strength (median over chunks of 4 blocks).
+    pub pilot_z: f32,
     pub sha256: String,
     pub fingerprint: Vec<i64>,
     pub duration: f64,
@@ -71,7 +75,7 @@ pub fn embed(input: &Path, output: &Path, payload: &str) -> Result<EmbedReport> 
     }
     let payload = payload.to_ascii_lowercase();
     let src = audio::decode(input)?;
-    let plan = earmark::embed::plan(&analysis_copy(&src, None)?, &earmark::bits_from_hex(&payload).unwrap());
+    let (plan, strength, pilot_z) = earmark::embed::plan_adaptive(&analysis_copy(&src, None)?, &earmark::bits_from_hex(&payload).unwrap());
     let marked: Vec<Vec<f32>> = src.channels.iter().map(|c| earmark::embed::apply(&plan, c, src.sample_rate)).collect();
     audio::write(output, &marked, src.sample_rate, src.bits.unwrap_or(24))?;
 
@@ -81,6 +85,8 @@ pub fn embed(input: &Path, output: &Path, payload: &str) -> Result<EmbedReport> 
         output: output.to_path_buf(),
         payload,
         verified,
+        strength,
+        pilot_z,
         sha256: sha256_file(output)?,
         fingerprint: audio::fingerprint(&check)?,
         duration: check.duration(),
