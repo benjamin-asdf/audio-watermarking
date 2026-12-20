@@ -124,6 +124,9 @@ Desktop app pointed at production: `EARMARK_API=https://benjamin-schwerdtner.de/
 - **2026-12-07**: Engine with the ±20% tempo/pitch/speed search and the resampler fix
   (engine/DESIGN.md, Status 2026-12-07). Detect of a 3-minute track on this box: 4.3 s (was 3.0 s),
   using both vCPUs, peak 252 MB. Smoke test after the deploy: `verified` / `no-watermark`.
+- **2026-12-20**: Engine with the adaptive embed strength (engine/DESIGN.md, Status 2026-12-11):
+  tracks that hold the mark badly are marked up to 2× stronger. Smoke test after the deploy:
+  `verified` / `no-watermark`. `infra/build-wmark.sh` now builds in a RAM-backed dir.
 
 ## Mail
 
