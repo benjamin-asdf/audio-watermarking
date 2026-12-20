@@ -165,7 +165,7 @@ Results, 30 s clips (10 tracks) and 180 s excerpts (4 weakest tracks):
 Open:
 
 - **Weak hosts**: addressed by the adaptive embed strength (Status 2026-12-11).
-- **Combined speed and pitch changes** off the three lines beyond ±3% are not searched.
+- **Combined speed and pitch changes**: searched by a second pass (Status 2026-12-20).
 - **Changes beyond ±20%** are not searched (decided 2026-12-11: not needed).
 - **Phase-vocoder stretching** without transient handling smears the 23 ms cells; the other five
   stretch algorithms tested do not.
@@ -202,3 +202,26 @@ Result (`results/earmark_rust_stress_adaptive.csv`, `..._long_adaptive.csv`):
 - The 180 s excerpts were cut again for this run (same sources and start times); the "before"
   column is the earlier run restricted to the same 69 cases.
 - Not done: a listening check of the two raised tracks at 1.5–1.75.
+
+## Status 2026-12-20 (combined tempo and pitch changes)
+
+Independent tempo and pitch factors (a DJ pitch fader plus a key shift, Rubber Band with both
+options) lie off the three searched lines; beyond ±3% they were not found (13 of 140 cases).
+
+- **Second pass over a grid** (`detect.rs`, `grid_pairs`): every 2nd frequency scale (step 1%) ×
+  every time scale (step 0.5%) within ±20%, about 9× the pairs of the first pass. It runs only
+  when the first pass finds no sync hypothesis with pilot z ≥ 6.5 in any chunk, and then on the
+  first two chunks (48 s) only.
+- **Result** (`results/earmark_rust_stress_grid.csv`, 10 × 30 s clips, 158 cases each): the 14
+  combined cases (`combo_*` in `bench/stress_rust.py`) go from 13/140 to 137/140; the other
+  1440 cases go from 18 misses to 8 (the 10 gained are the old combined case), none lost.
+  The 3 combined misses are one case (tempo +8%, pitch +1 st) where the first pass finds a
+  hypothesis above 6.5 near the speed line that does not decode, so the grid is skipped.
+- **Cost**, 180 s track, Intel i5-14600: marked file unchanged (1.25 s on all cores, 3.8 s on one
+  core). Unmarked file 1.2 → 2.3 s on all cores, 3.7 → 11.1 s on one core. Files with combined
+  changes cost the same as unmarked ones. Not yet measured on the server.
+- **Tried and dropped:** estimating the time scale first from the signal's own periodicity (the
+  mark repeats every block, so the autocorrelation of the whitened cells should peak at the block
+  lag). The music's beat dominates: marked and unmarked tracks give the same candidates. A grid
+  with time-scale step 1% is half the cost but misses time scales between the steps (6/10).
+- False accepts are unchanged (candidate list capped at 64, HMAC tag on the server).

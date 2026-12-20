@@ -136,6 +136,14 @@ STRESS |= {f"ps_rubberband_r3_{st:+d}st": rubberband("-3", 0, st) for st in (-3,
 STRESS |= {"ts_rubberband_r3_+10pct>mp3_64": chain(rubberband("-3", 10), mp3(64)),
            "ts_signalsmith_-10pct>aac_64": chain(signalsmith(-10), aac(64))}
 
+## Combined changes off the tempo, pitch and speed lines: independent tempo and pitch factors.
+STRESS |= {f"combo_speed{sp:+d}pct_pitch{st:+.1f}st": chain(speed(sp), pitch(st))
+           for sp, st in ((6, -0.5), (-6, 1.0), (10, -1.0), (-10, 0.5), (4, 2.0), (15, -2.0))}
+STRESS |= {f"combo_rb3_tempo{p:+d}pct_pitch{st:+d}st": rubberband("-3", p, st)
+           for p, st in ((8, 1), (-8, -1), (12, -2), (-15, 2), (5, 3), (20, 1))}
+STRESS |= {"combo_tempo+10pct_speed-5pct": chain(tempo(10), speed(-5)),
+           "combo_speed+8pct_pitch+1.0st>mp3_128": chain(speed(8), pitch(1.0), mp3(128))}
+
 
 def main(argv):
     ap = argparse.ArgumentParser()

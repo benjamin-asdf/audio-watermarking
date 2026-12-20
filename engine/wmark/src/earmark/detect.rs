@@ -38,6 +38,17 @@ const WIDE_KEEP: usize = 2;
 /// Frames of context on each side of a chunk for the whitening filters (9 time cells).
 const MARGIN: usize = 9 * FPT;
 
+/// Combined tempo and pitch changes off the three lines: a second coarse pass over the grid of
+/// every 2nd frequency scale × every time scale within ±RANGE (41 × 81 pairs, about 9× the first
+/// pass). It only runs when the first pass finds no sync hypothesis at GRID_SKIP_Z or above in any
+/// chunk, and then on the first GRID_CHUNKS chunks only: unmodified files and files on the lines
+/// cost what they did before, unmarked files and combined changes pay for the grid.
+const GRID_FS_EVERY: usize = 2;
+const GRID_SKIP_Z: f32 = 6.5;
+/// Sync hypotheses kept from the grid pass.
+const GRID_KEEP: usize = 2;
+const GRID_CHUNKS: usize = 2;
+
 fn core(v: f64) -> bool {
     (v - 1.0).abs() <= CORE + 1e-9
 }
@@ -48,13 +59,26 @@ fn scales() -> Vec<f64> {
     (-n..=n).map(|i| ((1.0 + SCALE_STEP * i as f64) * 1e4).round() / 1e4).collect()
 }
 
+fn on_first_pass(fs: f64, ts: f64) -> bool {
+    (core(fs) && core(ts)) || fs == 1.0 || ts == 1.0 || fs == ts
+}
+
+/// Coarse (frequency scale index, time scale) pairs of the grid pass (those not in the first pass).
+fn grid_pairs(sc: &[f64]) -> Vec<(usize, f64)> {
+    let mut pairs = Vec::new();
+    for (si, &fs) in sc.iter().enumerate().step_by(GRID_FS_EVERY) {
+        pairs.extend(sc.iter().filter(|&&ts| !on_first_pass(fs, ts)).map(|&ts| (si, ts)));
+    }
+    pairs
+}
+
 /// Coarse (frequency scale index, time scale, in core) triples.
 fn coarse_pairs(sc: &[f64]) -> Vec<(usize, f64, bool)> {
     let mut pairs = Vec::new();
     for (si, &fs) in sc.iter().enumerate() {
         for &ts in sc {
             let in_core = core(fs) && core(ts);
-            if in_core || fs == 1.0 || ts == 1.0 || fs == ts {
+            if on_first_pass(fs, ts) {
                 pairs.push((si, ts, in_core));
             }
         }
@@ -183,7 +207,10 @@ struct Hyp {
     g: Vec<f32>,
 }
 
-fn sync_chunk(corr: &Correlator, coarse_corr: &Correlator, w_by_fs: &[Vec<f32>], base: usize, start: usize, stop: usize, n_f: usize) -> Vec<Hyp> {
+/// Sync hypotheses of one chunk, best first: from the first pass (core grid and lines), or with
+/// `grid` from the grid pass.
+#[allow(clippy::too_many_arguments)]
+fn sync_chunk(corr: &Correlator, coarse_corr: &Correlator, w_by_fs: &[Vec<f32>], base: usize, start: usize, stop: usize, n_f: usize, grid: bool) -> Vec<Hyp> {
     // Coarse score of a scale pair: pilot z summed over the chunk's blocks, each folded on its own
     // (a coarse time-scale error drifts by more than a cell over several blocks, so they cannot be
     // folded together; summing the z-scores still pulls a weak pilot out of the noise).
@@ -192,13 +219,11 @@ fn sync_chunk(corr: &Correlator, coarse_corr: &Correlator, w_by_fs: &[Vec<f32>],
         .map(|b| b..stop.min(b + P))
         .filter(|r| r.start == start || r.len() as f64 >= MIN_SEGMENT * P as f64)
         .collect();
-    let mut coarse: Vec<(f32, usize, f64, bool)> = dsp::par_map(&coarse_pairs(&scales()), |&(si, ts, in_core)| {
-        let z = blocks.iter().map(|r| coarse_corr.pilot_z(&fold(&w_by_fs[si], base, r.clone(), n_f, ts, P / COARSE_DEC), n_f).0).sum();
-        (z, si, ts, in_core)
-    });
-    coarse.sort_by(|a, b| b.0.total_cmp(&a.0));
-    let kept: Vec<_> = coarse.iter().filter(|c| c.3).take(COARSE_KEEP).chain(coarse.iter().filter(|c| !c.3).take(WIDE_KEEP)).copied().collect();
-    let mut hyps: Vec<Hyp> = dsp::par_map(&kept, |&(_, si, ts0, _)| {
+    let coarse_z = |si: usize, ts: f64| -> f32 {
+        blocks.iter().map(|r| coarse_corr.pilot_z(&fold(&w_by_fs[si], base, r.clone(), n_f, ts, P / COARSE_DEC), n_f).0).sum()
+    };
+    let fine = |kept: &[(usize, f64)]| -> Vec<Hyp> {
+        dsp::par_map(kept, |&(si, ts0)| {
             let mut best: Option<Hyp> = None;
             for k in 0..13 {
                 let ts = ts0 - 0.003 + k as f64 * FINE_STEP;
@@ -209,7 +234,19 @@ fn sync_chunk(corr: &Correlator, coarse_corr: &Correlator, w_by_fs: &[Vec<f32>],
                 }
             }
             best.unwrap()
-        });
+        })
+    };
+    let sc = scales();
+    let kept: Vec<(usize, f64)> = if grid {
+        let mut coarse: Vec<(f32, usize, f64)> = dsp::par_map(&grid_pairs(&sc), |&(si, ts)| (coarse_z(si, ts), si, ts));
+        coarse.sort_by(|a, b| b.0.total_cmp(&a.0));
+        coarse.iter().take(GRID_KEEP).map(|c| (c.1, c.2)).collect()
+    } else {
+        let mut coarse: Vec<(f32, usize, f64, bool)> = dsp::par_map(&coarse_pairs(&sc), |&(si, ts, in_core)| (coarse_z(si, ts), si, ts, in_core));
+        coarse.sort_by(|a, b| b.0.total_cmp(&a.0));
+        coarse.iter().filter(|c| c.3).take(COARSE_KEEP).chain(coarse.iter().filter(|c| !c.3).take(WIDE_KEEP)).map(|c| (c.1, c.2)).collect()
+    };
+    let mut hyps = fine(&kept);
     hyps.sort_by(|a, b| b.z.total_cmp(&a.z));
     hyps
 }
@@ -273,16 +310,26 @@ pub fn detect(mono: &[f32]) -> Detection {
     // (metric, bits, z) with z = inf for the combined decode, which wins ties.
     let mut decoded: Vec<(f32, Vec<u8>, f32)> = Vec::new();
     let mut segments = Vec::new();
-    for s in starts {
+    // Whitened cells of a chunk per frequency scale, with MARGIN frames of context: memory stays
+    // per chunk, whatever the track length.
+    let sync = |s: usize, grid: bool| -> Vec<Hyp> {
         let stop = frames.min(s + span);
-        // Whitened cells of this chunk per frequency scale, with MARGIN frames of context: memory
-        // stays per chunk, whatever the track length.
         let (base, end) = (s.saturating_sub(MARGIN), frames.min(stop + MARGIN));
         let w_by_fs: Vec<Vec<f32>> = dsp::par_map(&poolings, |pool| {
             let e = dsp::log_cells_fast(&rows[base * n_bins..end * n_bins], end - base, lo, pool);
             dsp::whiten(&e, end - base, n_f, FPT, true)
         });
-        let hyps: Vec<Hyp> = sync_chunk(&corr, &coarse_corr, &w_by_fs, base, s, stop, n_f).into_iter().filter(|h| h.z >= Z_MIN).collect();
+        sync_chunk(&corr, &coarse_corr, &w_by_fs, base, s, stop, n_f, grid)
+    };
+    let mut by_chunk: Vec<Vec<Hyp>> = starts.iter().map(|&s| sync(s, false)).collect();
+    if by_chunk.iter().flatten().all(|h| h.z < GRID_SKIP_Z) {
+        for (hyps, &s) in by_chunk.iter_mut().zip(&starts).take(GRID_CHUNKS) {
+            hyps.extend(sync(s, true));
+            hyps.sort_by(|a, b| b.z.total_cmp(&a.z));
+        }
+    }
+    for hyps in by_chunk {
+        let hyps: Vec<Hyp> = hyps.into_iter().filter(|h| h.z >= Z_MIN).collect();
         segments.push(hyps.iter().map(|h| (h.z, fs_list[h.scale])).collect());
         for (i, h) in hyps.iter().enumerate() {
             let sb = soft_bits(&h.g, h.o, n_f);
