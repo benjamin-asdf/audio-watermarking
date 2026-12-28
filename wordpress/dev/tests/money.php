@@ -59,6 +59,9 @@ $check( false !== strpos( ob_get_clean(), 'Waiting for payment' ), 'the order li
 $o = $by_hand( $o, 'completed' );
 $check( $open( $o ), 'delivered when the producer completes the order' );
 $check( false === strpos( $page( $o ), 'confirmed your payment' ), 'and the hint is gone' );
+$o = $pay( $order( $a, 'creator' ), 'cod' );
+$o->payment_complete();
+$check( $open( $o ), 'also when a gateway reports the payment later' );
 $o = $pay( $order( $a, 'exclusive' ), 'cod' );
 $check( ! Exclusive::is_sold( $a ) && 'publish' === get_post_status( $a ), 'an unpaid exclusive licence is not sold' );
 $by_hand( $o, 'cancelled' );
