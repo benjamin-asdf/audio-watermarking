@@ -113,18 +113,74 @@ PHP, GPL-2.0-or-later, talks to earmark over HTTPS only.
 - Exclusive: can be sold once; afterwards the track leaves the store. Earlier non-exclusive sales
   stay valid.
 
+## Plugin modules
+
+The core is always on: watermark, licences, sale, player. It is what the product is sold on.
+Everything else is a module the producer switches on in the settings:
+
+| Module | What |
+|---|---|
+| Albums and playlists | Cover, description, track order, play all; an album is a page, not a product to buy |
+| Tags and search | Genre, mood, instrument, keyword, BPM, key; filters and text search; edited by hand |
+| AI tagging | Suggests tags, BPM and key; the producer confirms before anything becomes public |
+| Purchase IDs | Own ID per purchase |
+
+Switching a module off hides its pages and settings and deletes no data.
+
+## Looks
+
+Three looks over the same data and markup, with adjustable colours and font. The layouts are our own;
+no logos, images or texts of the template are used.
+
+1. **Catalogue** (default), modelled on search.audiomachine.com: dark, tag filters on the left,
+   search on top, rows of covers; album page with description, play all, filter by tag, track list
+   with duration and BPM.
+2. **Beat store**: light, dense track list with waveform, BPM, key and price per row.
+3. **Artist**: one large album, little text, for small catalogues.
+
+## AI tagging
+
+- CLAP (`music_and_speech`, Apache-2.0) from the tagging spike. MuQ-MuLan and MAEST have
+  non-commercial licences and must not be used.
+- Runs on the CPU of our own server behind the marking queue: 0.58 s per track on 2 threads of an
+  i5-14600, not yet measured on the server. The model sits behind a small HTTP interface, so a GPU
+  provider can replace it for large imports without touching callers.
+- BPM and key come from signal analysis, not from the model. Half and double tempo are the typical
+  errors, so both values stay editable.
+- Known quality (ROC-AUC, zero-shot, MTG-Jamendo): genre 0.76, instrument 0.71, mood 0.65. Mood is
+  weak; suggestions are never published unconfirmed.
+
+## Plans
+
+Paid is what runs on our server. Everything that runs in the plugin is free for everyone.
+
+| | Free | Pro (about 9 EUR a month, untested starting value) |
+|---|---|---|
+| Shop, player, looks, albums, tags | yes | yes |
+| Marked tracks | 10 | 300 |
+| Purchase IDs | no | yes |
+| AI tagging | for the marked tracks | for the marked tracks |
+
+- Lookup and `resolve` stay free for everyone.
+- When a plan ends, existing IDs, licences and purchases stay valid and can still be looked up; only
+  new ones above the free limit are refused.
+- Limits are enforced only when switched on in the server configuration. Taking payments is a
+  separate step and not decided yet.
+
 ## Milestones
 
 1. Licences (presets, custom uploads, versions) and API keys.
 2. `resolve` and video reports; YouTube check in the desktop app.
 3. Job queue, purchase IDs, compressed previews.
 4. Plugin: tracks, player, WooCommerce purchase.
-5. End-to-end test: install, upload, buy in WooCommerce test mode, look up the bought file.
+5. Albums, tags, looks; analysis; plans.
+6. End-to-end test: install, upload, buy in WooCommerce test mode, look up the bought file.
 
 ## Open
 
 - Lawyer review of the presets before they are offered as reviewed.
-- Pricing: do IDs per purchase cost the producer anything?
+- Payment provider for the Pro plan, VAT and terms.
+- Whether the plan limits and the price fit the market.
 
 ## Ideas (not planned)
 

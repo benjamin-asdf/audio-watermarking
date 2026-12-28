@@ -110,3 +110,30 @@ with the same licence returns the existing purchase with 200, with another licen
 
 `wmark preview <input> <output.mp3>` writes a compressed preview in which the mark stays readable
 and prints `{"output", "duration", "peaks"}`: 800 numbers from 0 to 1, normalised to the loudest.
+
+## Analysis
+
+| Call | Body → result |
+|---|---|
+| `POST /api/works/:id/analysis?name=` (auth, owner) | audio → 202 Job; allowed for pending and final works, changes neither work nor audio |
+| `GET /api/tags` (public) | → `{"tags": {"genre": [...], "mood": [...], "instrument": [...]}}`, the vocabulary |
+
+The Job has `files: []` and, when done, `"analysis"`:
+
+```json
+{"bpm": 100.0, "key": "D minor",
+ "tags": [{"category": "genre", "tag": "electronic", "score": 0.81}]}
+```
+
+`bpm` and `key` are null when no clear value is found. `score` is from 0 to 1, best first within a
+category, and only useful suggestions are returned. The result is stored with the work and also
+returned by `GET /api/works/:id/analysis` (auth, owner; 404 if there is none). It is a suggestion
+and never part of the public record.
+
+## Plans
+
+`GET /api/me/plan` (auth) → `{"plan": "free", "enforced": true, "works": {"used": 3, "limit": 10},
+"purchase-ids": false}`
+
+Calls beyond the plan answer 402 with `{"error": "...", "limit": "works"}` or
+`"limit": "purchase-ids"`. A work counts once it is final. Nothing that exists stops working.
