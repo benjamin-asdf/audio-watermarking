@@ -6,6 +6,7 @@
 
 pub mod audio;
 pub mod earmark;
+pub mod pcm;
 #[cfg(feature = "preview")]
 pub mod preview;
 

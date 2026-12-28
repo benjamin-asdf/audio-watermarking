@@ -31,6 +31,11 @@ impl Audio {
 }
 
 pub fn decode(path: &Path) -> Result<Audio> {
+    decode_up_to(path, f64::INFINITY)
+}
+
+/// Like `decode`, but stops after about `max_seconds`, so a file of many hours stays cheap.
+pub fn decode_up_to(path: &Path, max_seconds: f64) -> Result<Audio> {
     let file = std::fs::File::open(path).with_context(|| format!("cannot open {}", path.display()))?;
     let mss = MediaSourceStream::new(Box::new(file), Default::default());
     let mut hint = Hint::new();
@@ -83,6 +88,9 @@ pub fn decode(path: &Path) -> Result<Audio> {
         sb.copy_interleaved_ref(buf);
         for (i, s) in sb.samples().iter().enumerate() {
             channels[i % ch].push(*s);
+        }
+        if channels[0].len() as f64 >= max_seconds * sample_rate as f64 {
+            break;
         }
     }
     if channels.is_empty() || channels[0].is_empty() || sample_rate == 0 {
