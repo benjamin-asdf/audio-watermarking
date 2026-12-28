@@ -1,0 +1,8 @@
+## Same test shop with its own volumes, so that tests never touch the demo shop's data:
+##   export COMPOSE_FILE=compose.yml:compose.test.yml EARMARK_WP_STATE=~/.cache/earmark-wp-test
+## Containers and ports are the same, so stop the demo shop first.
+volumes:
+  earmark-wp-db:
+    name: earmark-wp-test-db
+  earmark-wp-html:
+    name: earmark-wp-test-html

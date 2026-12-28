@@ -220,6 +220,17 @@ class Storage {
 	}
 
 	/**
+	 * Whether the disk has room for so many bytes and some reserve; true if the host does not tell.
+	 *
+	 * @param int $bytes Bytes.
+	 */
+	public static function has_room( $bytes ) {
+		$folder = self::folder();
+		$free   = function_exists( 'disk_free_space' ) && ! is_wp_error( $folder ) ? @disk_free_space( $folder ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors -- disabled on some hosts.
+		return false === $free || null === $free || $free >= $bytes + 50 * MB_IN_BYTES;
+	}
+
+	/**
 	 * Moves a file to another folder and returns its new name, '' on failure.
 	 *
 	 * @param string $name   Relative name.
@@ -254,7 +265,7 @@ class Storage {
 		$tracks = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE master = %s OR marked = %s', DB::table( 'tracks' ), $name, $name ) );
 		$sales  = (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM %i WHERE (file = %s AND status <> 'revoked') OR (master = %s AND status IN ('preparing', 'failed'))",
+				"SELECT COUNT(*) FROM %i WHERE (file = %s AND status NOT IN ('revoked', 'cancelled')) OR (master = %s AND status IN ('preparing', 'failed'))",
 				DB::table( 'sales' ),
 				$name,
 				$name
@@ -315,14 +326,20 @@ class Storage {
 		if ( ! $in || ! wp_mkdir_p( $dir ) ) {
 			return '';
 		}
+		$size = self::size( $name );
 		$file = bin2hex( random_bytes( 12 ) ) . '.mp3';
 		$out  = fopen( "$dir/$file", 'wb' );
-		$ok   = $out && stream_copy_to_stream( $in, $out ) > 0;
+		$ok   = $out && 0 < $size && stream_copy_to_stream( $in, $out ) === $size;
 		fclose( $in );
 		if ( $out ) {
-			fclose( $out );
+			$ok = fclose( $out ) && $ok;
 		}
-		return $ok ? $file : '';
+		clearstatcache( true, "$dir/$file" );
+		if ( $ok && filesize( "$dir/$file" ) === $size ) {
+			return $file;
+		}
+		self::delete_preview( $file ); // A full disk leaves a part of it.
+		return '';
 	}
 
 	/**

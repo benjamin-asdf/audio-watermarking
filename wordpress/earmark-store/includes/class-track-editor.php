@@ -174,7 +174,7 @@ class Track_Editor {
 				<label for="earmark-file"><?php echo esc_html( $track && $track['master'] ? __( 'Replace the audio file', 'earmark-store' ) : __( 'Choose the original in full quality', 'earmark-store' ) ); ?></label><br>
 				<input type="file" id="earmark-file" accept=".wav,.wave,.flac,.aif,.aiff,.mp3,audio/*">
 				<input type="hidden" name="earmark_upload" id="earmark-upload" value="">
-				<span class="description"><?php esc_html_e( 'WAV, FLAC or AIFF, up to 300 MB. MP3 works too, with lower quality. The original stays private; visitors only hear a marked preview.', 'earmark-store' ); ?></span>
+				<span class="description"><?php esc_html_e( 'WAV, FLAC or AIFF, up to 300 MB and about 15 minutes per track. MP3 works too, with lower quality. The original stays private; visitors only hear a marked preview.', 'earmark-store' ); ?></span>
 			</p>
 			<div class="earmark-progress" hidden><progress max="100" value="0" aria-labelledby="earmark-upload-text"></progress></div>
 			<p id="earmark-upload-text" role="status"></p>
@@ -187,7 +187,7 @@ class Track_Editor {
 				<p><?php esc_html_e( 'The product name above is the title of the track.', 'earmark-store' ); ?></p>
 				<p class="earmark-field">
 					<label for="earmark-artist"><?php esc_html_e( 'Artist', 'earmark-store' ); ?></label>
-					<input type="text" id="earmark-artist" name="earmark_artist" maxlength="200" value="<?php echo esc_attr( $track ? $track['artist'] : '' ); ?>" placeholder="<?php echo esc_attr( Settings::get( 'artist' ) ? Settings::get( 'artist' ) : get_bloginfo( 'name' ) ); ?>">
+					<input type="text" id="earmark-artist" name="earmark_artist" maxlength="200" value="<?php echo esc_attr( $track ? $track['artist'] : '' ); ?>" placeholder="<?php echo esc_attr( Settings::get( 'artist' ) ? Settings::get( 'artist' ) : Track::site_name() ); ?>">
 				</p>
 				<p class="earmark-field">
 					<label for="earmark-isrc"><?php esc_html_e( 'ISRC (optional)', 'earmark-store' ); ?></label>
@@ -345,8 +345,7 @@ class Track_Editor {
 		if ( is_wp_error( $safe ) ) {
 			return new \WP_Error( 'earmark_folder', $safe->get_error_message(), array( 'status' => 500 ) );
 		}
-		$free = function_exists( 'disk_free_space' ) ? @disk_free_space( Storage::folder() ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors -- disabled on some hosts.
-		if ( false !== $free && $free < 2 * $size + 50 * MB_IN_BYTES ) {
+		if ( ! Storage::has_room( 2 * $size ) ) {
 			return new \WP_Error( 'earmark_space', __( 'There is not enough free space on your web server.', 'earmark-store' ), array( 'status' => 507 ) );
 		}
 		$file   = Storage::new_name( 'tmp' );

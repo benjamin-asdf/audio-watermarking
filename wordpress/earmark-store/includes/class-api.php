@@ -178,6 +178,26 @@ class Api {
 	}
 
 	/**
+	 * The plan does not allow something: HTTP 402, or a job that reached the limit while it waited.
+	 *
+	 * @param string $limit  works, purchase-ids or ''.
+	 * @param string $detail Message from earmark.
+	 */
+	public static function plan_error( $limit, $detail ) {
+		if ( 'purchase-ids' === $limit ) {
+			$message = __( 'Your earmark plan does not include purchase IDs.', 'earmark-store' );
+		} elseif ( 'works' === $limit ) {
+			$message = __( 'All marked tracks of your earmark plan are used.', 'earmark-store' );
+		} else {
+			/* translators: %s: error message from the service */
+			$message = sprintf( __( 'Your earmark plan does not allow this: %s', 'earmark-store' ), $detail );
+		}
+		$error        = new Api_Exception( esc_html( $message ), 402, true );
+		$error->limit = $limit;
+		return $error;
+	}
+
+	/**
 	 * Sends one request.
 	 *
 	 * @param string        $path      Path.
@@ -227,20 +247,11 @@ class Api {
 		} elseif ( 403 === $status ) {
 			$message = __( 'This API key may only read. Create a key for a store on the earmark website.', 'earmark-store' );
 		} elseif ( 402 === $status ) {
-			$limit   = isset( $data['limit'] ) && is_string( $data['limit'] ) ? $data['limit'] : '';
-			$message = 'purchase-ids' === $limit
-				? __( 'Your earmark plan does not include purchase IDs.', 'earmark-store' )
-				: ( 'works' === $limit
-					? __( 'All marked tracks of your earmark plan are used.', 'earmark-store' )
-					/* translators: %s: error message from the service */
-					: sprintf( __( 'Your earmark plan does not allow this: %s', 'earmark-store' ), $detail ) );
-			$error        = new Api_Exception( esc_html( $message ), 402, true );
-			$error->limit = $limit;
-			throw $error;
+			throw self::plan_error( isset( $data['limit'] ) && is_string( $data['limit'] ) ? $data['limit'] : '', $detail ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped there.
 		} elseif ( 503 === $status || 429 === $status ) {
 			$message = __( 'earmark is busy at the moment.', 'earmark-store' );
 		} elseif ( 413 === $status ) {
-			$message = __( 'The file is larger than 300 MB, the most earmark accepts.', 'earmark-store' );
+			$message = __( 'The file is too large for earmark. Save it as FLAC, which is about half the size of WAV at the same quality, or split it, and upload it again.', 'earmark-store' );
 		} else {
 			/* translators: %s: error message from the service */
 			$message = sprintf( __( 'earmark reported a problem: %s', 'earmark-store' ), $detail );

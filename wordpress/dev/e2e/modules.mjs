@@ -63,7 +63,7 @@ async function core() {
   let r = await record(many);
   check(r.licences?.map((l) => l.id).join() === 'creator,commercial,exclusive' && !r.license && !r.licence, 'several licences are sent as a list, not as text');
   r = await record(one);
-  check(r.licence?.id === 'creator' && !r.licences, 'one licence is sent as "licence"');
+  check(r.licences?.map((l) => l.id).join() === 'creator' && !r.licence, 'one licence is sent as a list too, because an offer is not a grant');
   // As the previous version left it: text in the record, old schema version.
   php(`${E}Api::call('PUT', '/api/works/${row(many).work_id}', array('artist'=>'Lena Fuchs','title'=>'Many ${run}','license'=>'Licences sold at the linked page: Creator, Commercial'));
     ${E}DB::update('tracks', array('record_sha256' => 'old'), array('product_id' => ${many})); update_option('earmark_store_db_version', '1');`);

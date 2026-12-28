@@ -236,7 +236,12 @@ abstract class Marking {
 			}
 			$job = self::job( $row );
 			if ( 'done' === $job['status'] ) {
-				$columns = static::fetch( $row, $job );
+				$columns = self::counted(
+					$row,
+					static function () use ( $row, $job ) {
+						return static::fetch( $row, $job );
+					}
+				);
 				$changes = array(
 					'status'   => 'ready',
 					'job_id'   => '',
@@ -258,6 +263,31 @@ abstract class Marking {
 	}
 
 	/**
+	 * Does something long that the web host may end by killing the process. It counts as an attempt before
+	 * it starts, because a killed run cannot count itself; once it has come to an end, the count is
+	 * as before. So only killed runs add up here, and errors are counted in failed().
+	 *
+	 * @param array    $row  Row.
+	 * @param callable $work Work.
+	 * @throws Api_Exception From the work, or if too many runs were killed.
+	 */
+	private static function counted( array $row, $work ) {
+		$attempts = (int) $row['attempts'];
+		if ( $attempts > count( self::RETRY_AFTER ) ) {
+			throw new Api_Exception( esc_html__( 'Your web host ended the transfer again and again before it was finished; many hosts stop long requests. Ask your host to allow background requests of 15 minutes, or to run WP-Cron from the command line, where this limit usually does not apply. A smaller file, such as FLAC instead of WAV, helps too. Then try again.', 'earmark-store' ), 0, true );
+		}
+		self::store( $row, array( 'attempts' => $attempts + 1 ) );
+		try {
+			$result = $work();
+		} catch ( Api_Exception $e ) {
+			self::store( $row, array( 'attempts' => $attempts ) );
+			throw $e;
+		}
+		self::store( $row, array( 'attempts' => $attempts ) );
+		return $result;
+	}
+
+	/**
 	 * Uploads the master. One file at a time for the whole shop; earmark also allows an account only
 	 * a few open jobs (429). Both mean waiting, not failing: then this returns a delay in seconds.
 	 *
@@ -272,7 +302,12 @@ abstract class Marking {
 			return 30;
 		}
 		try {
-			return Api::upload( static::job_path( $row ), $row['master'] );
+			return self::counted(
+				$row,
+				static function () use ( $row ) {
+					return Api::upload( static::job_path( $row ), $row['master'] );
+				}
+			);
 		} catch ( Api_Exception $e ) {
 			if ( 429 === $e->getCode() ) {
 				return 60;
@@ -309,7 +344,11 @@ abstract class Marking {
 			self::store( $row, array( 'job_id' => '' ) );
 			self::delete_job( $row['job_id'] );
 			$reason = isset( $job['error'] ) && is_string( $job['error'] ) ? sanitize_text_field( $job['error'] ) : '';
-			throw new Api_Exception( esc_html( static::job_failed_text( $reason ) ), 0, true );
+			if ( ! empty( $job['limit'] ) && is_string( $job['limit'] ) ) { // Reached while the job waited.
+				throw Api::plan_error( $job['limit'], $reason ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped there.
+			}
+			$retry = isset( $job['retry'] ) && true === $job['retry']; // A passing cause, e.g. a restart of the server.
+			throw new Api_Exception( esc_html( static::job_failed_text( $reason ) ), 0, ! $retry );
 		}
 		if ( ! in_array( $status, array( 'queued', 'running', 'done' ), true ) ) {
 			throw new Api_Exception( esc_html__( 'earmark sent an unexpected answer.', 'earmark-store' ) );
@@ -703,8 +742,13 @@ class Sale_Marking extends Marking {
 	 *
 	 * @param array $row Sale.
 	 * @param array $job Job.
+	 * @throws Api_Exception If there is no room for it.
 	 */
 	protected static function fetch( array $row, array $job ) {
+		$track = Track::get( $row['product_id'] ); // Its marked file is as large as the copy will be.
+		if ( ! Storage::has_room( max( Storage::size( $row['master'] ), $track ? Storage::size( $track['marked'] ) : 0 ) ) ) {
+			throw new Api_Exception( esc_html__( 'There is not enough free space on your web server for the buyer’s copy.', 'earmark-store' ) );
+		}
 		$tmp = self::fetch_file( $row['job_id'], 'marked', array( 'wav', 'flac' ) );
 		return array(
 			'file_format' => Storage::type_of( $tmp ),

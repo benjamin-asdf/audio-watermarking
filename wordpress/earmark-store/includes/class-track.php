@@ -16,6 +16,7 @@ defined( 'ABSPATH' ) || exit;
  */
 class Track {
 	const ATTRIBUTE = 'licence';
+	const SOLD_TEXT = 'Sold exclusively. No further licences are available; licences granted earlier stay valid.'; // Public record, always English.
 
 	/**
 	 * Tracks known to be for sale while a list is drawn, id => true.
@@ -77,7 +78,14 @@ class Track {
 	 */
 	public static function artist( array $track ) {
 		$artist = $track['artist'] ? $track['artist'] : Settings::get( 'artist' );
-		return $artist ? $artist : get_bloginfo( 'name' );
+		return $artist ? $artist : self::site_name();
+	}
+
+	/**
+	 * Title of the site as it reads; WordPress stores it escaped.
+	 */
+	public static function site_name() {
+		return html_entity_decode( get_bloginfo( 'name' ), ENT_QUOTES, 'UTF-8' );
 	}
 
 	/**
@@ -285,12 +293,27 @@ class Track {
 	}
 
 	/**
-	 * The public earmark record of a track.
+	 * The public earmark record of a track. After an exclusive sale it offers nothing any more; if that
+	 * sale has ended, this stays so until the producer publishes the track again.
 	 *
 	 * @param array $track Track row.
 	 */
 	public static function record( array $track ) {
-		$licences = array_values( array_filter( array_map( array( __CLASS__, 'licence_of' ), self::variations( $track['product_id'] ) ) ) );
+		$sold = Exclusive::is_sold( $track['product_id'] );
+		if ( ! $sold && $track['record_sha256'] && 'private' === get_post_status( $track['product_id'] ) ) {
+			$sold = self::record_hash( self::build_record( $track, true ) ) === $track['record_sha256'];
+		}
+		return self::build_record( $track, $sold );
+	}
+
+	/**
+	 * Builds that record.
+	 *
+	 * @param array $track Track row.
+	 * @param bool  $sold  Sold exclusively.
+	 */
+	private static function build_record( array $track, $sold ) {
+		$licences = $sold ? array() : array_values( array_filter( array_map( array( __CLASS__, 'licence_of' ), self::variations( $track['product_id'] ) ) ) );
 		$page     = add_query_arg(
 			array(
 				'post_type' => 'product',
@@ -316,9 +339,9 @@ class Track {
 				'version' => $licence['version'],
 			);
 		}
-		if ( 1 === count( $offered ) ) {
-			$record['licence'] = $offered[0];
-		} elseif ( $offered ) {
+		if ( $sold ) {
+			$record['license'] = self::SOLD_TEXT;
+		} elseif ( $offered ) { // Always as a list, also for one: "licence" would say that it was granted.
 			$record['licences'] = $offered;
 		}
 		return $record;
@@ -341,7 +364,7 @@ class Track {
 	 */
 	public static function send_record( $product_id ) {
 		$track = self::get( $product_id );
-		if ( ! $track || ! $track['work_id'] || 'ready' !== $track['status'] || Exclusive::is_sold( $product_id ) ) {
+		if ( ! $track || ! $track['work_id'] || 'ready' !== $track['status'] ) {
 			return;
 		}
 		$record = self::record( $track );

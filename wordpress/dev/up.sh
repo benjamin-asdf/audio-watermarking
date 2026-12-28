@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 ## Starts the test shop on http://localhost:8105 (WordPress, WooCommerce, mock API on :8112).
+## To test without touching this shop's data, see compose.test.yml (own volumes).
 ## Generated passwords and keys go to $EARMARK_WP_STATE (default ~/.cache/earmark-wp), mode 700.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -28,7 +29,7 @@ wait_for() { ## seconds, what, command…
 }
 wait_for 120 "WordPress files" docker exec earmark-wp-cli test -f /var/www/html/wp-config.php
 wait_for 120 "the database" docker exec earmark-wp-db healthcheck.sh --connect --innodb_initialized
-[ -n "${COMPOSE_FILE:-}" ] || wait_for 60 "the mock API" curl -sf http://localhost:8112/api/tags
+case ${COMPOSE_FILE:-} in *compose.real.yml*) ;; *) wait_for 60 "the mock API" curl -sf http://localhost:8112/api/tags ;; esac
 
 if ! ./wp.sh core is-installed 2>/dev/null; then
   ## The password comes from stdin; WP-CLI echoes it, so the output is dropped.
@@ -36,9 +37,10 @@ if ! ./wp.sh core is-installed 2>/dev/null; then
     --admin_email=producer@example.test --skip-email --prompt=admin_password \
     < "$EARMARK_WP_STATE/admin" >/dev/null 2>&1
   ./wp.sh core is-installed
+  ## Before WooCommerce is there: this starts a second WP-CLI with PHP's default memory limit.
+  ./wp.sh rewrite structure '/%postname%/' --quiet
 fi
 if ! ./wp.sh plugin is-active earmark-store 2>/dev/null; then
-  ./wp.sh rewrite structure '/%postname%/' --quiet
   ./wp.sh plugin is-installed woocommerce || ./wp.sh plugin install woocommerce --quiet
   ./wp.sh plugin activate woocommerce --quiet
   ## Right after its activation WooCommerce ends some WP-CLI runs early and silently, so both steps

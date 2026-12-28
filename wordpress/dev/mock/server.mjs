@@ -5,6 +5,7 @@
 // Test controls (no auth, only reachable from the test network and localhost):
 //   GET    /_mock/state            works, purchases, jobs, and every request with its JSON body
 //   POST   /_mock/rules            {"rules": [{"method", "path" (regex), "status", "times"}]}: fail next calls
+//   POST   /_mock/fail-jobs        {"jobs": [{"error", "retry", "limit"}]}: the next jobs end like this
 //   POST   /_mock/slow             {"ms": n}: how long a job stays queued
 //   POST   /_mock/expire           drops all jobs, as the server does after 24 h
 //   POST   /_mock/first-versions   back to version 1 of every licence
@@ -27,7 +28,7 @@ const MAX_UPLOAD = 300 * 1024 * 1024;
 
 const works = new Map(), purchases = new Map(), jobs = new Map();
 const requests = [];
-let rules = [], queueMs = 300;
+let rules = [], failing = [], queueMs = 300;
 const freePlan = {plan: 'free', enforced: false, limit: 10, 'purchase-ids': true};
 let plan = {...freePlan}, analyses = {};
 const vocabulary = {
@@ -85,8 +86,8 @@ async function jsonBody(req) {
 }
 const scopeOf = (req) => ({[`Bearer ${storeKey}`]: 'store', [`Bearer ${readKey}`]: 'read'})[req.headers.authorization];
 
-const jobView = ({id, status, error, files, duration, peaks, analysis}) =>
-  ({id, status, error, files, duration, peaks, ...(analysis ? {analysis} : {})});
+const jobView = ({id, status, error, retry, limit, files, duration, peaks, analysis}) =>
+  ({id, status, error, files, duration, peaks, ...(status === 'failed' ? {retry: !!retry, limit: limit ?? null} : {}), ...(analysis ? {analysis} : {})});
 const licenceVersion = (l) => l && licences.get(l.id)?.[l.version - 1]?.view;
 
 async function peaksOf(file) {
@@ -105,6 +106,10 @@ async function processJob(job) {
   await new Promise((r) => setTimeout(r, queueMs));
   if (!jobs.has(job.id)) return;
   job.status = 'running';
+  if (failing.length) {
+    Object.assign(job, {status: 'failed'}, failing.shift());
+    return rmSync(job.input, {force: true});
+  }
   if (job.analyse) {
     const work = works.get(job.workId);
     job.analysis = work.analysis = analyses[work.record.title] || madeUpAnalysis(work);
@@ -163,6 +168,7 @@ async function handle(req, res) {
                            jobs: [...jobs.values()].map((j) => ({...jobView(j), markId: j.markId})), requests});
   }
   if (is('POST', /^\/_mock\/rules$/)) { rules = (await jsonBody(req)).rules; return send(res, 200, {}); }
+  if (is('POST', /^\/_mock\/fail-jobs$/)) { failing = (await jsonBody(req)).jobs; return send(res, 200, {}); }
   if (is('POST', /^\/_mock\/slow$/)) { queueMs = (await jsonBody(req)).ms; return send(res, 200, {}); }
   if (is('POST', /^\/_mock\/first-versions$/)) { licences.forEach((v) => v.splice(1)); return send(res, 200, {}); }
   if (is('POST', /^\/_mock\/expire$/)) { jobs.clear(); return send(res, 200, {}); }

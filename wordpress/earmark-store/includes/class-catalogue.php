@@ -231,7 +231,7 @@ class Catalogue {
 			ARRAY_N
 		);
 		foreach ( $rows as $row ) {
-			$tracks[ (int) $row[0] ] = array( $row[1], $row[2], (float) $row[3], $row[4], array() );
+			$tracks[ (int) $row[0] ] = array( html_entity_decode( $row[1], ENT_QUOTES, 'UTF-8' ), $row[2], (float) $row[3], $row[4], array() );
 		}
 		$terms = array();
 		if ( Modules::is_on( 'tags' ) ) {
