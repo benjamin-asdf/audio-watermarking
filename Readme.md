@@ -50,6 +50,22 @@ SERVER_LOG=<dev server log> desktop/e2e/run.sh <clip.mp3> [<track.wav>]
 Benchmark (gamelap): `engine/bench/setup-gamelap.sh`, `make-corpus.sh`, `run-all.sh`, then
 `summarize.py` → `report.md`.
 
+## Uploaded audio
+
+| Way | What the server keeps |
+|---|---|
+| Desktop app | nothing: marking and reading happen on the user's computer |
+| `POST /api/detect` (read a file on the website) | nothing: temp file, deleted before the answer |
+| `POST /api/works/:id/embed` (mark on the website) | nothing: temp files, deleted before the answer goes out |
+| `POST /api/works/:id/jobs`, `POST /api/purchases/:id/jobs` (marking queue) | the upload until the job ends, the marked copy and preview until the client deletes them, each at most about 24 h |
+
+The queue lies in Postgres (table `jobs`) and in the directory `WM_JOBS_DIR` (default
+`~/.local/share/audio-watermarking/jobs`, set to mode 700 at start; one directory per database).
+One worker marks one file at a time and shares its lock with `/embed`, which answers 429 while a job
+runs. Jobs cut off by a restart run again, at most 3 times in total. An account can have 5 jobs with
+files on the server, finished ones included until they are deleted or expire. Uploads are refused
+with 503 when the disk has less than 3 GB free.
+
 ## Business
 
 Open source under the AGPL-3.0-or-later (`LICENSE`), including the engine (`engine/wmark`, our own
