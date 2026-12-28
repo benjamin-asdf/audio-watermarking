@@ -1,0 +1,6 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.6.0+cpu
+transformers==4.49.0
+safetensors==0.8.0
+numpy==2.2.6
+essentia==2.1b6.dev1389
