@@ -199,7 +199,7 @@ $again = static function ( $id, $licence = 'creator' ) use ( $order, $sale, $by_
 };
 
 echo "The old purchase ID cannot be revoked\n";
-foreach ( array( 404, 403 ) as $code ) {
+foreach ( array( 404 ) as $code ) {
 	$o   = $again( $b );
 	$old = $sale( $o );
 	$o   = $by_hand( $o, 'completed' );
@@ -233,6 +233,15 @@ $o = $order( $b, 'creator' );
 $o->payment_complete();
 DB::update( 'sales', array( 'attempts' => 3 ), array( 'id' => $sale( $o )['id'] ) );
 $check( false === strpos( $page( $o ), 'a few minutes' ), 'the same for a first purchase' );
+foreach ( array( 401, 403 ) as $code ) {
+	$o   = $again( $b );
+	$old = $sale( $o );
+	$fail( $code, 1 );
+	Sales::revoke_remote( $old['id'] );
+	$check( 'pending' === $sale( $o )['revoke_state'] && as_next_scheduled_action( 'earmark_store_revoke', array( (int) $old['id'] ) ), "$code, the key has to be corrected: tried again later" );
+	Sales::revoke_remote( $old['id'] );
+	$check( true === array_column( $mock( 'state' )['purchases'], 'revoked', 'id' )[ $old['purchase_id'] ], "$code: revoked once the key works" );
+}
 
 echo "Paid again while the revocation is pending, and somebody else wants the track\n";
 foreach ( array( 'creator', 'exclusive' ) as $licence ) {

@@ -552,7 +552,8 @@ class Sales {
 				Api::call( 'POST', "/api/purchases/$purchase_id/revoke" );
 			}
 		} catch ( Api_Exception $e ) {
-			if ( ! $e->permanent ) {
+			// A wrong or read-only key can be corrected, and the refunded licence must not stay valid until then.
+			if ( ! $e->permanent || in_array( $e->getCode(), array( 401, 403 ), true ) ) {
 				throw $e;
 			}
 			$order = wc_get_order( $sale['order_id'] );
