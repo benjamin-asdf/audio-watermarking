@@ -59,7 +59,8 @@
      :audio audio
      :reported-by "desktop-app"
      :revoked (boolean (:revoked purchase))
-     :licence (:licence (or purchase work))}))
+     :licence (:licence (or purchase work))
+     :licences (:licences work)}))
 
 (defn- video-entry
   "Everything of an Entry that depends on the video only."

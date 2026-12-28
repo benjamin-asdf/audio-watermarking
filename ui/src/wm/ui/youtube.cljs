@@ -65,9 +65,10 @@
 
 (defn licence-state
   "What to know before relying on the licence."
-  [{:keys [licence revoked]}]
+  [{:keys [licence licences revoked]}]
   (cond
     revoked "Licence revoked"
+    (and (nil? licence) (seq licences)) "Sold under several licences. Ask the uploader which one they bought."
     (nil? licence) "No licence on record. Ask the artist."
     (= "custom" (:kind licence)) "Custom licence, not reviewed by earmark"
     (not (:reviewed licence)) "Draft licence text"))
@@ -109,6 +110,7 @@
      ["licence" (match :licence :name)]
      ["licence-id" (match :licence :id)]
      ["licence-version" (match :licence :version)]
+     ["offered-licences" (fn [[_ m]] (str/join ", " (map :name (:licences m))))]
      ["licence-note" (fn [[_ m]] (when m (licence-state m)))]
      ["youtube" (field :youtube)]
      ["monetization" (field :monetization)]
@@ -328,7 +330,7 @@
                          "Your list stays here."]))
 
 (defn- licence-view
-  [{:keys [licence] :as match}]
+  [{:keys [licence licences] :as match}]
   (let [{:keys [name version fields document-url]} licence
         {:keys [youtube monetization advertising credit term-months]} fields]
     [:<>
@@ -336,6 +338,8 @@
      [:dd
       (when licence
         [:div (if-let [url (web-link document-url)] [external url name] name) " " [:span.small "version " version]])
+      (when (and (nil? licence) (seq licences))
+        [:div "Offered: " (str/join ", " (map :name licences))])
       (when-let [t (licence-state match)] [:div [:span.tag.warn t]])
       (when licence
         [:div.small "YouTube " (allowed youtube) " · monetization " (allowed monetization)

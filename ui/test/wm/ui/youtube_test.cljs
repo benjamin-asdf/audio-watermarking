@@ -45,6 +45,12 @@
   (doseq [status ["unknown" "no-mark"]]
     (is (str/includes? (youtube/status-text status) "does not mean the music is free to use"))))
 
+(deftest several-offered-licences
+  (let [m {:licence nil :licences [{:name "Creator"} {:name "Commercial"}]}]
+    (is (str/includes? (youtube/licence-state m) "several licences"))
+    (is (str/includes? (youtube/csv-text [{:url "u" :status "detected" :matches [m]}]) "Creator, Commercial"))
+    (is (str/includes? (youtube/licence-state {:licence nil :licences []}) "No licence on record"))))
+
 (deftest only-web-links
   (is (= "https://a.b/c" (youtube/web-link "https://a.b/c")))
   (is (nil? (youtube/web-link "javascript:alert(1)")))

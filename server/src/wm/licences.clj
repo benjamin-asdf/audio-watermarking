@@ -150,16 +150,25 @@
      :filename (str (if (= "preset" kind) (str "earmark-" id) (str/replace name #"[^\w .()-]" "_"))
                     "-v" version (if (= "pdf" document-type) ".pdf" ".txt"))}))
 
+(defn- completed-ref
+  "The reference with the document hash; nil when the account may not use that licence."
+  [system account-id licence]
+  (let [{:keys [id version document-sha256] :as l}
+        (usable-licence system account-id (:id licence) (:version licence))]
+    (when (and l (= document-sha256 (:document-sha256 licence document-sha256)))
+      {:id id :version version :document-sha256 document-sha256})))
+
 (defn with-licence
-  "The work record with its licence reference completed by the document hash, so the record's
-  timestamp covers the document. nil when the account may not use that licence."
-  [system account-id {:keys [licence] :as record}]
-  (if (nil? licence)
-    record
-    (let [{:keys [id version document-sha256] :as l}
-          (usable-licence system account-id (:id licence) (:version licence))]
-      (when (and l (= document-sha256 (:document-sha256 licence document-sha256)))
-        (assoc record :licence {:id id :version version :document-sha256 document-sha256})))))
+  "The work record with its licence reference(s) completed by the document hashes, so the record's
+  timestamp covers the documents. nil when the account may not use one of them."
+  [system account-id {:keys [licence licences] :as record}]
+  (let [complete #(completed-ref system account-id %)]
+    (cond
+      (and licence licences) (refuse! 422 "Send either licence or licences, not both.")
+      licence (when-let [l (complete licence)] (assoc record :licence l))
+      licences (let [ls (map complete licences)]
+                 (when (every? some? ls) (assoc record :licences (vec (distinct ls)))))
+      :else record)))
 
 ;; ---- custom licences
 
@@ -247,11 +256,12 @@
   "Whether any version of a work record or any purchase refers to the licence. Only its owner's can."
   [tx account-id uuid]
   (some? (db/q1 tx ["SELECT 1 AS x FROM works w JOIN work_versions v ON v.work_id = w.id
-                     WHERE w.account_id = ? AND v.record -> 'licence' ->> 'id' = ?
+                     WHERE w.account_id = ? AND (v.record -> 'licence' ->> 'id' = ?
+                       OR v.record -> 'licences' @> jsonb_build_array(jsonb_build_object('id', ?::text)))
                      UNION ALL
                      SELECT 1 FROM works w JOIN purchases p ON p.work_id = w.id
                      WHERE w.account_id = ? AND p.licence_id = ?
-                     LIMIT 1" account-id (str uuid) account-id (str uuid)])))
+                     LIMIT 1" account-id (str uuid) (str uuid) account-id (str uuid)])))
 
 (defn delete!
   "Removes the account's own licence with all versions and documents. Returns :deleted, :used, or nil

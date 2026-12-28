@@ -296,7 +296,8 @@
       (let [e (report {:candidates ["ffff" payload-hex payload-hex] :fingerprint (subvec t/fingerprint 50 120)})]
         (is (= "detected" (:status e)))
         (is (= [{:earmark-id work-id :work-id work-id :artist "Test Artist" :title "Song" :audio "verified"
-                 :reported-by "desktop-app" :revoked false :licence (:json (call :get "/api/licences/creator"))}]
+                 :reported-by "desktop-app" :revoked false :licence (:json (call :get "/api/licences/creator"))
+               :licences []}]
                (:matches e)))
         (is (= (assoc e :url "https://youtu.be/dQw4w9WgXcQ?si=x") (resolve-one "https://youtu.be/dQw4w9WgXcQ?si=x")))
         (testing "a later no-mark or weaker report changes nothing"

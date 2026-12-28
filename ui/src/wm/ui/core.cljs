@@ -309,7 +309,10 @@
                            :when (seq v)]
                        [k v]))
       (seq links) (assoc :links links)
-      (:licence form) (assoc :licence (licences/reference (:licence form))))))
+      (:licence form) (assoc :licence (licences/reference (:licence form)))
+      ;; Set by a shop; a licence picked in the form replaces the list.
+      (and (nil? (:licence form)) (seq (:licences form)))
+      (assoc :licences (mapv licences/reference (:licences form))))))
 
 (defn record-form
   [form]

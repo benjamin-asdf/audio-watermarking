@@ -106,6 +106,25 @@
         (is (= 200 (status :post (str "/api/purchases/" (get-in bought [:json :id]) "/revoke") nil a)))
         (is (= 409 (status :delete (str "/api/me/licences/" id) nil a)))))))
 
+(deftest several-offered-licences
+  (let [a (login! "a@example.org")
+        own (new-licence! a)
+        foreign (new-licence! (login! "b@example.org"))
+        offered (fn [& ids] (assoc t/record :licences (mapv #(hash-map :id % :version 1) ids)))
+        {:keys [work-id]} (st/final-work! a (offered "creator" own "creator"))
+        work (:json (call :get (str "/api/works/" work-id)))]
+    (is (= ["creator" own] (map :id (:licences work))) "complete, in order, without repeats")
+    (is (every? #(and (:fields %) (:document-url %)) (:licences work)))
+    (is (nil? (:licence work)))
+    (is (every? :document-sha256 (get-in work [:record :licences])))
+    (is (= 200 (status :put (str "/api/works/" work-id) (:record work) a)) "a record can be sent back as read")
+    (is (= [] (:licences (:json (call :get (str "/api/works/" (:work-id (st/final-work! a t/record))))))))
+    (is (= [422 422 400] (map #(status :post "/api/works" % a)
+                              [(offered "creator" foreign)
+                               (assoc (offered "creator") :licence {:id "creator" :version 1})
+                               (assoc t/record :licences [])])))
+    (is (= 409 (status :delete (str "/api/me/licences/" own) nil a)) "an offered licence is in use")))
+
 (defn- dangling
   "References to custom licences that do not exist."
   []

@@ -21,7 +21,9 @@
    [:links {:optional true} [:vector {:max 10} [:re #"^https?://\S{1,500}$"]]]
    [:contact {:optional true} [:string {:max 300}]]
    [:license {:optional true} [:string {:max 1000}]]
-   [:licence {:optional true} licences/Ref]])
+   [:licence {:optional true} licences/Ref]
+   ;; Offered under several licences, e.g. in a shop. A record has :licence or :licences, never both.
+   [:licences {:optional true} [:vector {:min 1 :max 20} licences/Ref]]])
 
 (defn- canonical
   "Deterministic JSON bytes of a record (sorted keys, also in nested maps) -- this is what gets
@@ -35,7 +37,8 @@
 
 (defn- insert-version!
   [tx work-id version record]
-  (some->> record :licence :id (licences/hold! tx))
+  (doseq [{:keys [id]} (cons (:licence record) (:licences record)) :when id]
+    (licences/hold! tx id))
   (let [c (canonical record)]
     (db/q1 tx ["INSERT INTO work_versions (work_id, version, record, record_canonical, record_sha256)
                 VALUES (?, ?, ?, ?, ?)" work-id version (db/jsonb record) c (sha256-hex c)])))
@@ -154,6 +157,7 @@
        :registered-at (str (:finalized-at w))
        :record record
        :licence (record-licence system record)
+       :licences (into [] (keep #(record-licence system {:licence %})) (:licences record))
        :versions (mapv (fn [{:keys [tsa-url tsa-time] :as v}]
                          (-> (dissoc v :tsa-url :tsa-time)
                              (update :created-at str)

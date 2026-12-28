@@ -105,7 +105,7 @@
 (defn record-licence
   "Rows for the <dl> of a record card. work carries the full :licence, a lookup of a purchase ID
   also :purchase. Old records only have the free-text :license."
-  [{:keys [record licence purchase]}]
+  [{:keys [record licence licences purchase]}]
   (let [{:keys [license]} record
         bought (:licence purchase)
         revoked? (boolean (:revoked purchase))
@@ -119,10 +119,17 @@
      (when track-licence
        [:<> [:dt (if purchase "Track offered under" "Licence")]
         [:dd.wide [licence-block track-licence {:track record}]]])
+     (when (seq licences)
+       [:<> [:dt "Offered under"]
+        [:dd.wide
+         (when-not purchase
+           [:p.small "The track is sold under these licences. Which one a buyer has is not known from the mark."])
+         (for [l licences]
+           ^{:key (str (:id l) "@" (:version l))} [licence-block l {:track record}])]])
      (when (and (:licence record) (nil? licence))
        [:<> [:dt "Licence"] [:dd "Version " (get-in record [:licence :version]) " (details not available)"]])
      (when license
-       [:<> [:dt (if (or licence (:licence record)) "Usage note" "Licence")] [:dd license]])]))
+       [:<> [:dt (if (or licence (:licence record) (seq licences)) "Usage note" "Licence")] [:dd license]])]))
 
 (defn purchase-banner
   "Below the lookup status: whether the licence bought with this copy still holds."
@@ -185,6 +192,9 @@
            (when current [:optgroup {:label "Saved with this record"} (options [current])])
            (when (seq own) [:optgroup {:label "Your licences"} (options own)])
            (when (seq presets) [:optgroup {:label "Presets"} (options presets)])]]
+         (when (and (nil? chosen) (seq (:licences @form)))
+           [:p.small "This track is offered under " (count (:licences @form)) " licences, set by your shop. "
+            "They stay as they are unless you pick one licence here."])
          (when details
            [:div.card.slim [licence-block details {:track (into {} (remove (comp str/blank? val))
                                                                 (select-keys @form [:artist :title]))}]])
