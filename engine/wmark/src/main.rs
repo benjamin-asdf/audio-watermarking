@@ -1,4 +1,5 @@
 //! wmark embed <input> <output.wav|flac> <payload-hex24>
+//! wmark preview <input> <output.mp3>      (cargo feature `preview`, on by default)
 //! wmark detect <input>      (tempo/pitch changes are searched for; --speed is accepted and ignored)
 //!
 //! Prints one JSON object on stdout. Errors: {"error": "..."} on stdout, exit code 1.
@@ -7,7 +8,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 fn usage() -> anyhow::Result<serde_json::Value> {
-    anyhow::bail!("usage: wmark embed <input> <output.wav|flac> <payload-hex24> | wmark detect <input>")
+    anyhow::bail!("usage: wmark embed <input> <output.wav|flac> <payload-hex24> | wmark detect <input> | wmark preview <input> <output.mp3>")
 }
 
 fn main() -> ExitCode {
@@ -17,6 +18,11 @@ fn main() -> ExitCode {
             .and_then(|r| Ok(serde_json::to_value(r)?)),
         ["detect", "--speed", input] | ["detect", input] => wmark::detect(Path::new(input))
             .and_then(|r| Ok(serde_json::to_value(r)?)),
+        #[cfg(feature = "preview")]
+        ["preview", input, output] => wmark::preview::preview(Path::new(input), Path::new(output))
+            .and_then(|r| Ok(serde_json::to_value(r)?)),
+        #[cfg(not(feature = "preview"))]
+        ["preview", ..] => Err(anyhow::anyhow!("this wmark was built without the `preview` feature")),
         _ => usage(),
     };
     match result {

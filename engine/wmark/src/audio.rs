@@ -4,7 +4,7 @@
 use anyhow::{anyhow, bail, Context, Result};
 use std::path::Path;
 use symphonia::core::audio::SampleBuffer;
-use symphonia::core::codecs::DecoderOptions;
+use symphonia::core::codecs::{DecoderOptions, CODEC_TYPE_OPUS};
 use symphonia::core::errors::Error as SymErr;
 use symphonia::core::formats::FormatOptions;
 use symphonia::core::io::MediaSourceStream;
@@ -41,10 +41,18 @@ pub fn decode(path: &Path) -> Result<Audio> {
         .format(&hint, mss, &FormatOptions::default(), &MetadataOptions::default())
         .map_err(|e| anyhow!("unsupported or damaged audio file: {e}"))?;
     let mut format = probed.format;
-    let track = format.default_track().ok_or_else(|| anyhow!("no audio track"))?;
+    let codecs = symphonia::default::get_codecs();
+    // The first track we can decode, so the picture track of a video file does not get in the way.
+    let track = match format.tracks().iter().find(|t| codecs.get_codec(t.codec_params.codec).is_some()) {
+        Some(t) => t,
+        None if format.tracks().iter().any(|t| t.codec_params.codec == CODEC_TYPE_OPUS) => {
+            bail!("Opus audio (.webm, .opus) cannot be read yet; use an M4A/AAC version of the file, or convert it to WAV, FLAC or MP3 first")
+        }
+        None => format.default_track().ok_or_else(|| anyhow!("no audio track"))?,
+    };
     let track_id = track.id;
     let params = track.codec_params.clone();
-    let mut decoder = symphonia::default::get_codecs()
+    let mut decoder = codecs
         .make(&params, &DecoderOptions::default())
         .map_err(|e| anyhow!("unsupported codec: {e}"))?;
     let mut channels: Vec<Vec<f32>> = Vec::new();
@@ -80,7 +88,7 @@ pub fn decode(path: &Path) -> Result<Audio> {
     if channels.is_empty() || channels[0].is_empty() || sample_rate == 0 {
         bail!("no audio in {}", path.display());
     }
-    let codec_name = symphonia::default::get_codecs().get_codec(params.codec).map(|d| d.short_name).unwrap_or("");
+    let codec_name = codecs.get_codec(params.codec).map(|d| d.short_name).unwrap_or("");
     let lossless = codec_name.starts_with("pcm") || codec_name == "flac" || codec_name == "alac";
     let bits = lossless.then(|| match params.bits_per_sample {
         Some(b) if b <= 16 => 16,

@@ -225,3 +225,25 @@ options) lie off the three searched lines; beyond ±3% they were not found (13 o
   lag). The music's beat dominates: marked and unmarked tracks give the same candidates. A grid
   with time-scale step 1% is half the cost but misses time scales between the steps (6/10).
 - False accepts are unchanged (candidate list capped at 64, HMAC tag on the server).
+
+## Status 2026-12-28 (MP3 previews, YouTube formats)
+
+`wmark preview <input> <output.mp3>` writes a constant 128 kbit/s joint stereo MP3 (mono: 64 kbit/s)
+and reports the duration and 800 waveform peaks. Embedder and detector are untouched.
+
+- **Encoder: LAME** through `mp3lame-encoder` (LGPL-3.0, LAME itself LGPL-2.0, both usable in an
+  AGPL-3.0-or-later program). The crate carries the C sources and compiles them with `cc`, so there
+  is no system library, but a C compiler is needed. Passed over: `shine-rs` (pure Rust, but no
+  psychoacoustic model), `granule-mp3` (experimental, days old), `sori-mp3-enc` (GPL-3.0-only).
+- **Cargo feature `preview`**, on by default; the desktop app builds without it and stays free of C.
+- 32, 44.1 and 48 kHz are kept, multiples of 11.025 kHz become 44.1 kHz, all others 48 kHz. More
+  than two channels become mono. The LAME tag carries the exact length (gapless).
+- **Mark in the preview** (`bench/preview.sh`): read at rank 1 in 19 of 19 marked files (10 × 30 s
+  corpus, 5 mono/48/88.2/96 kHz variants, 4 full tracks of 159–416 s), and in a 15 s cut of each.
+  Time per preview, decode and resampling included: 0.25–0.29 s per 30 s stereo, 1.3–3.5 s for the
+  full tracks (Intel Core i5-14600, Linux 7.3, rustc 1.100.1).
+- **YouTube's formats**, files made locally with ffmpeg at 128 kbit/s: AAC in M4A is read, plain and
+  fragmented, also from an MP4 with a picture track (the decoder now takes the first track it can
+  decode). Opus in WebM is not: symphonia has no Opus decoder, and `wmark` says so. The mark itself
+  survives Opus at 48–160 kbit/s (4 tracks, decoded by ffmpeg first). A real YouTube upload is
+  still untested.
