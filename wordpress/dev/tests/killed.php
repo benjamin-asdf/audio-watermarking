@@ -8,7 +8,7 @@ add_action(
 	'http_api_curl',
 	static function ( $curl, $request, $url ) use ( $when ) {
 		if ( preg_match( 'upload' === $when ? '#/jobs\?#' : '#/files/marked$#', $url ) ) {
-			posix_kill( getmypid(), SIGKILL );
+			posix_kill( getmypid(), 9 );
 		}
 	},
 	1,

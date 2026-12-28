@@ -14,7 +14,7 @@ $killed = static function ( $kind, $id, $when ) {
 	exec( 'php -d memory_limit=512M /usr/local/bin/wp --path=/var/www/html eval-file /tests/killed.php ' . "$kind $id $when 2>/dev/null", $out, $code );
 	$table = 'sale' === $kind ? 'sales' : 'tracks';
 	DB::update( $table, array( 'locked_until' => 0 ), array( 'sale' === $kind ? 'id' : 'product_id' => $id ) ); // Half an hour later.
-	return 137 === $code;
+	return in_array( $code, array( 9, 137 ), true ); // Ended by SIGKILL, not by an error.
 };
 $posts  = static function () use ( $mock ) {
 	return count( array_filter( $mock( 'state' )['requests'], static function ( $r ) {

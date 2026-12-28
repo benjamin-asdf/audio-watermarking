@@ -24,6 +24,8 @@ async function setUpShop() {
   await mock('rules', {rules: []});
   await mock('slow', {ms: 300});
   await mock('first-versions', {});
+  await mock('plan', {});
+  php("Earmark_Store\\Modules::set('purchase_ids', false);"); // Left on by integration.sh.
   await login(admin);
   await admin.goto(shop + '/wp-admin/admin.php?page=earmark-store');
   await admin.fill('#earmark-key', 'emk_wrong_key_0000000000');
@@ -226,6 +228,24 @@ async function buyShared(id) {
   return {page, order, audio};
 }
 
+async function cashOnDelivery() {
+  step('Cash on delivery');
+  const {page, order} = await buy('Podcast', {pay: 'Cash on delivery'});
+  await page.getByText('as soon as the seller has confirmed your payment').waitFor({timeout: 15000});
+  const download = page.getByRole('link', {name: /^Download track/});
+  check(phpJson(`wc_get_order(${order})->get_status()`) === 'processing' && salesOf(order).length === 0 && await download.count() === 0,
+    'nothing is delivered before the money is there, and the buyer sees why');
+  check((await mails('berta.' + run)).at(-1)?.message.includes('confirmed your payment'), 'so does the order mail');
+  await admin.goto(shop + `/wp-admin/admin.php?page=wc-orders&action=edit&id=${order}`);
+  check(await admin.getByText('Waiting for payment, nothing has been delivered').count() === 1, 'the producer sees that the order waits');
+  await shot(admin, '13-order-cod');
+  await admin.selectOption('#order_status', 'wc-completed');
+  await admin.locator('button.save_order').first().click();
+  await until('the delivery', 30, () => salesOf(order)[0]?.status === 'ready');
+  await page.reload();
+  check(await download.count() === 1, 'after the producer has completed the order the buyer gets the track');
+}
+
 async function refund({page, order, audio}) {
   step('Refund without purchase IDs');
   await admin.goto(shop + `/wp-admin/admin.php?page=wc-orders&action=edit&id=${order}`);
@@ -309,6 +329,10 @@ async function exclusive([id, id2], earlier) {
   await other.locator('.earmark-licences summary').first().click();
   await buyLink(other, 'Creator').click();
   await other.waitForSelector('.wc-block-checkout__form', {timeout: 60000}); // In the cart, not ordered yet.
+  const summary = other.locator('.wc-block-components-order-summary', {hasText: title}).first();
+  await summary.waitFor({timeout: 30000});
+  const place = other.getByRole('button', {name: /place order/i});
+  check(await place.isEnabled(), 'another buyer has the track in the cart and could order it now');
   // Two buyers order the exclusive licence at the same moment.
   const pages = [];
   for (let i = 0; i < 2; i++) {
@@ -329,11 +353,14 @@ async function exclusive([id, id2], earlier) {
   check(status === 'private', 'the track has left the store');
   await other.goto(playlistUrl);
   check(await other.locator('.earmark-track').count() === 1, 'the player no longer shows it');
-  await other.goto(phpJson('wc_get_checkout_url()'));
-  await other.waitForTimeout(2500);
-  check(!(await other.locator('body').innerText()).includes(title + '\n') || await other.getByRole('button', {name: /place order/i}).count() === 0
-    || await other.getByText(/no longer|not available|cannot be purchased|removed/i).count() > 0, 'a cart that still holds the track cannot be ordered');
+  const response = await other.goto(phpJson('wc_get_checkout_url()'));
+  await other.getByText(new RegExp(`${title}.* has been removed from your cart because it can no longer be purchased`)).first().waitFor({timeout: 30000});
+  check(response.status() === 200 && await other.getByText('Your cart is empty').count() === 1 && await place.count() === 0, 'a cart that still holds the track cannot be ordered');
   await shot(other, '21-stale-cart');
+  await other.goto(playlistUrl);
+  await buyLink(other, 'Creator').click();
+  await other.locator('.wc-block-components-order-summary', {hasText: second}).first().waitFor({timeout: 60000});
+  check(await place.isEnabled(), 'the same buyer can still order another track');
   const old = await download(earlier.page, earlier.audio);
   check(old.status === 200, 'an earlier buyer can still download');
   await admin.goto(shop + '/wp-admin/edit.php?post_type=product');
@@ -366,6 +393,7 @@ try {
   const first = await buyShared(ids[0]);
   const kept = await buy('Podcast');
   kept.audio = kept.page.getByRole('link', {name: 'Download track (WAV)'});
+  await cashOnDelivery();
   await refund(first);
   await buyPersonal(ids[0]);
   await editor(ids);
