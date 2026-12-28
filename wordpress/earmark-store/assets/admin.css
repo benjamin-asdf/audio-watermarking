@@ -1,0 +1,27 @@
+.earmark-setup { max-width: 860px; }
+.earmark-setup section { margin: 16px 0; padding: 4px 20px 12px; background: #fff; border: 1px solid #dcdcde; border-radius: 6px; }
+.earmark-setup section > p > label:first-child:not(:has(input)) { display: block; font-weight: 600; margin-bottom: 4px; }
+.earmark-setup .description { display: block; margin-top: 4px; }
+.earmark-setup .earmark-attention { border-left: 4px solid #d63638; }
+.earmark-path { overflow-wrap: anywhere; }
+.earmark-badge { display: inline-block; padding: 2px 8px; border-radius: 10px; background: #f0f0f1; color: #3c434a; font-size: 12px; line-height: 1.6; margin-right: 8px; }
+.earmark-badge.earmark-good { background: #e6f2ec; color: #1f5a3f; }
+.earmark-badge.earmark-bad { background: #fcebea; color: #8a2424; }
+.earmark-problem, .earmark-status-text.earmark-is-failed { color: #b32d2e; }
+.earmark-status-text.earmark-is-ready { color: #1f5a3f; }
+.earmark-licence-table { max-width: 820px; }
+.earmark-licence-table td, .earmark-licence-table th { padding: 10px 12px; vertical-align: top; }
+.earmark-licence-table th:last-child, .earmark-licence-table td:last-child { width: 110px; }
+.earmark-licence-table input.wc_input_price { width: 90px; }
+.earmark-box h3 { margin: 1.4em 0 .4em; font-size: 14px; }
+.earmark-box > h3:first-child { margin-top: .4em; }
+.earmark-box .description, .earmark-licence-table .description { display: block; margin: 4px 0; }
+#earmark_top-sortables { margin-top: 16px; }
+.earmark-box .button[hidden], .earmark-box [hidden] { display: none; }
+.earmark-folded .earmark-details { display: none; }
+.earmark-progress progress { width: 100%; max-width: 480px; }
+.earmark-field label { display: inline-block; min-width: 200px; }
+.earmark-field input { width: 280px; max-width: 100%; }
+.earmark-admin-sale { margin-top: 8px; }
+.earmark-admin-sale p { margin: 4px 0; }
+.column-earmark { width: 10%; }

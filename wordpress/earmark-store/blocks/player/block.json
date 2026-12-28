@@ -1,0 +1,19 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "earmark-store/player",
+	"title": "Earmark player",
+	"category": "media",
+	"icon": "format-audio",
+	"description": "Play your tracks and sell licences.",
+	"keywords": [ "music", "audio", "playlist" ],
+	"textdomain": "earmark-store",
+	"attributes": {
+		"ids": { "type": "array", "default": [], "items": { "type": "number" } },
+		"limit": { "type": "number", "default": 10 },
+		"buy": { "type": "boolean", "default": true }
+	},
+	"supports": { "html": false, "align": [ "wide" ] },
+	"editorScript": "earmark-store-block",
+	"editorStyle": "earmark-store"
+}

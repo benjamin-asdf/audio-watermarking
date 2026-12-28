@@ -1,0 +1,1008 @@
+# Copyright (C) 2026 Benjamin Schwerdtner
+# This file is distributed under the GPL-2.0-or-later.
+msgid ""
+msgstr ""
+"Content-Transfer-Encoding: 8bit\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"MIME-Version: 1.0\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"POT-Creation-Date: 2026-12-28T10:16:50+00:00\n"
+"Project-Id-Version: Earmark Store 0.1.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/earmark-store\n"
+"X-Domain: earmark-store\n"
+"X-Generator: WP-CLI 3.0.1\n"
+
+#. Plugin Name of the plugin
+#: earmark-store.php:3
+msgid "Earmark Store"
+msgstr ""
+
+#. Plugin URI of the plugin
+#: earmark-store.php:4
+msgid "https://benjamin-schwerdtner.de/earmark/"
+msgstr ""
+
+#. Description of the plugin
+#: earmark-store.php:5
+msgid "Sell your music with a licence. Upload a track, choose licences and prices; every file is marked with an inaudible earmark ID."
+msgstr ""
+
+#. Author of the plugin
+#: earmark-store.php:12
+msgid "Benjamin Schwerdtner"
+msgstr ""
+
+#. Author URI of the plugin
+#: earmark-store.php:13
+msgid "https://benjamin-schwerdtner.de/"
+msgstr ""
+
+#: includes/class-admin.php:35
+#: includes/class-track-editor.php:439
+msgid "Earmark"
+msgstr ""
+
+#: includes/class-admin.php:36
+#: includes/class-admin.php:46
+msgid "Setup"
+msgstr ""
+
+#: includes/class-admin.php:37
+msgid "Add track"
+msgstr ""
+
+#. translators: %d: number of sales
+#: includes/class-admin.php:103
+#, php-format
+msgid "%d sale needs your attention."
+msgid_plural "%d sales need your attention."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-admin.php:104
+msgid "Show"
+msgstr ""
+
+#: includes/class-admin.php:114
+msgid "Music files sold here carry an inaudible ID. If personal copies are switched on, each purchase gets its own ID, created with the service earmark. earmark receives a random buyer number, the track and the licence, but no name, email address or other data about you. Only this shop can connect the number with your order."
+msgstr ""
+
+#: includes/class-admin.php:133
+msgid "Earmark: sell your music"
+msgstr ""
+
+#: includes/class-admin.php:140
+msgid "1. Connect to earmark"
+msgstr ""
+
+#: includes/class-admin.php:141
+msgid "earmark puts an inaudible ID into your tracks and keeps a public record of who made them."
+msgstr ""
+
+#: includes/class-admin.php:142
+msgid "Sign in on the earmark website, create an API key for a store and copy it here."
+msgstr ""
+
+#: includes/class-admin.php:144
+msgid "The key is set in wp-config.php."
+msgstr ""
+
+#: includes/class-admin.php:147
+msgid "Replace the key"
+msgstr ""
+
+#: includes/class-admin.php:147
+msgid "API key"
+msgstr ""
+
+#. translators: %s: last four characters
+#: includes/class-admin.php:154
+#, php-format
+msgid "A key ending in %s is saved. Leave the field empty to keep it."
+msgstr ""
+
+#: includes/class-admin.php:156
+msgid "Remove the key"
+msgstr ""
+
+#: includes/class-admin.php:162
+msgid "Connected"
+msgstr ""
+
+#: includes/class-admin.php:164
+msgid "Not tested yet, or the last test failed"
+msgstr ""
+
+#: includes/class-admin.php:166
+msgid "Save and test connection"
+msgstr ""
+
+#: includes/class-admin.php:171
+msgid "2. About you"
+msgstr ""
+
+#: includes/class-admin.php:173
+msgid "Artist name"
+msgstr ""
+
+#: includes/class-admin.php:175
+msgid "Can be changed for single tracks."
+msgstr ""
+
+#: includes/class-admin.php:178
+msgid "Public contact (optional)"
+msgstr ""
+
+#: includes/class-admin.php:180
+msgid "Shown to anyone who looks up one of your tracks at earmark, e.g. an email address or a website."
+msgstr ""
+
+#: includes/class-admin.php:185
+msgid "3. Licences and prices"
+msgstr ""
+
+#: includes/class-admin.php:186
+msgid "These are suggested when you add a track. You can change them for every track. Existing tracks stay as they are."
+msgstr ""
+
+#: includes/class-admin.php:190
+msgid "You can add your own licences on the earmark website. They appear here after “Save”."
+msgstr ""
+
+#: includes/class-admin.php:194
+msgid "4. What buyers get"
+msgstr ""
+
+#: includes/class-admin.php:196
+msgid "File format"
+msgstr ""
+
+#: includes/class-admin.php:198
+msgid "WAV (opens everywhere, large)"
+msgstr ""
+
+#: includes/class-admin.php:199
+msgid "FLAC (same quality, about half the size)"
+msgstr ""
+
+#: includes/class-admin.php:201
+msgid "Applies to files marked from now on."
+msgstr ""
+
+#: includes/class-admin.php:204
+msgid "Give every buyer a personal copy"
+msgstr ""
+
+#: includes/class-admin.php:205
+msgid "Off: all buyers of a track get the same file, right after payment. On: each buyer gets a file with its own ID, so you can tell which copy turned up somewhere. The buyer waits a few minutes for it. earmark never learns who the buyer is."
+msgstr ""
+
+#: includes/class-admin.php:210
+msgid "5. Your original files"
+msgstr ""
+
+#: includes/class-admin.php:212
+msgid "Not safe yet"
+msgstr ""
+
+#: includes/class-admin.php:214
+msgid "Protected"
+msgstr ""
+
+#: includes/class-admin.php:214
+msgid "Originals and buyers’ files cannot be opened from the web. Only the marked preview is public. Remember to include this folder in your backups:"
+msgstr ""
+
+#: includes/class-admin.php:218
+msgid "If I delete this plugin, also delete all original audio, buyers’ files and sales data."
+msgstr ""
+
+#: includes/class-admin.php:219
+msgid "If this is off, they stay on the server and are found again when you reinstall the plugin."
+msgstr ""
+
+#: includes/class-admin.php:224
+msgid "Save"
+msgstr ""
+
+#: includes/class-admin.php:225
+msgid "Add a track"
+msgstr ""
+
+#: includes/class-admin.php:229
+msgid "Show the player on a page"
+msgstr ""
+
+#. translators: %s: shortcode
+#: includes/class-admin.php:234
+#, php-format
+msgid "Add the block “Earmark player” to any page, or use the shortcode %s. It shows your newest tracks as a playlist."
+msgstr ""
+
+#: includes/class-admin.php:253
+msgid "The list of licences could not be loaded from earmark. Please reload this page in a few minutes."
+msgstr ""
+
+#: includes/class-admin.php:256
+#: includes/class-sales.php:588
+#: includes/class-track.php:391
+msgid "Licence"
+msgstr ""
+
+#. translators: %s: currency symbol
+#: includes/class-admin.php:258
+#, php-format
+msgid "Price (%s)"
+msgstr ""
+
+#: includes/class-admin.php:267
+msgid "Read the text"
+msgstr ""
+
+#. translators: 1: version on sale, 2: newer version
+#: includes/class-admin.php:270
+#, php-format
+msgid "You sell version %1$d. Use version %2$d for future sales."
+msgstr ""
+
+#. translators: %s: licence name
+#: includes/class-admin.php:273
+#, php-format
+msgid "Price of licence %s"
+msgstr ""
+
+#: includes/class-admin.php:314
+msgid "A licence without a valid price is not offered. Enter 0 to give it away for free."
+msgstr ""
+
+#: includes/class-admin.php:335
+msgid "Needs your attention"
+msgstr ""
+
+#. translators: %s: order number
+#: includes/class-admin.php:343
+#, php-format
+msgid "Order %s"
+msgstr ""
+
+#: includes/class-admin.php:346
+#: includes/class-track-editor.php:167
+msgid "Try again"
+msgstr ""
+
+#: includes/class-admin.php:359
+#: includes/class-sales.php:679
+msgid "You are not allowed to do this."
+msgstr ""
+
+#: includes/class-admin.php:385
+msgid "Settings saved."
+msgstr ""
+
+#: includes/class-admin.php:403
+msgid "The connection to earmark works."
+msgstr ""
+
+#: includes/class-api.php:83
+msgid "The original audio file is missing. Please upload it again."
+msgstr ""
+
+#: includes/class-api.php:120
+#: includes/class-licences.php:102
+#: includes/class-storage.php:126
+#: includes/class-track-editor.php:349
+msgid "The private folder cannot be written to."
+msgstr ""
+
+#: includes/class-api.php:142
+msgid "The download from earmark was incomplete."
+msgstr ""
+
+#: includes/class-api.php:159
+msgid "Please paste your API key first."
+msgstr ""
+
+#: includes/class-api.php:185
+msgid "The earmark address must start with https://."
+msgstr ""
+
+#: includes/class-api.php:188
+msgid "The PHP extension cURL is missing. Your web host can switch it on."
+msgstr ""
+
+#. translators: %s: technical error
+#: includes/class-api.php:210
+#, php-format
+msgid "earmark could not be reached (%s)."
+msgstr ""
+
+#: includes/class-api.php:219
+msgid "earmark does not accept the API key. Create a new one on the earmark website and paste it on the setup page."
+msgstr ""
+
+#: includes/class-api.php:221
+msgid "This API key may only read. Create a key for a store on the earmark website."
+msgstr ""
+
+#: includes/class-api.php:223
+msgid "earmark is busy at the moment."
+msgstr ""
+
+#: includes/class-api.php:225
+msgid "The file is larger than 300 MB, the most earmark accepts."
+msgstr ""
+
+#. translators: %s: error message from the service
+#: includes/class-api.php:228
+#, php-format
+msgid "earmark reported a problem: %s"
+msgstr ""
+
+#: includes/class-downloads.php:60
+msgid "Download"
+msgstr ""
+
+#: includes/class-downloads.php:81
+msgid "This download link is not valid."
+msgstr ""
+
+#: includes/class-downloads.php:85
+msgid "This download is not available. The order may be unpaid, refunded or still being prepared."
+msgstr ""
+
+#: includes/class-downloads.php:91
+msgid "Please log in with the account that bought this track."
+msgstr ""
+
+#: includes/class-downloads.php:115
+msgid "The file is missing. Please contact the seller."
+msgstr ""
+
+#: includes/class-licences.php:97
+msgid "The licence document from earmark does not match its checksum."
+msgstr ""
+
+#: includes/class-licences.php:116
+msgid "Use in YouTube videos"
+msgstr ""
+
+#: includes/class-licences.php:117
+msgid "Earn money with the videos"
+msgstr ""
+
+#: includes/class-licences.php:118
+msgid "Use in advertising"
+msgstr ""
+
+#: includes/class-licences.php:121
+msgid "No credit needed"
+msgstr ""
+
+#: includes/class-licences.php:123
+msgid "You must credit the artist"
+msgstr ""
+
+#. translators: %d: number of months
+#: includes/class-licences.php:127
+#, php-format
+msgid "Valid for %d month"
+msgid_plural "Valid for %d months"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-licences.php:129
+msgid "No time limit"
+msgstr ""
+
+#: includes/class-licences.php:132
+msgid "Exclusive: sold once, then the track leaves the store"
+msgstr ""
+
+#: includes/class-licences.php:147
+msgid "Not allowed:"
+msgstr ""
+
+#: includes/class-licences.php:161
+msgid "YouTube"
+msgstr ""
+
+#: includes/class-licences.php:161
+msgid "no YouTube"
+msgstr ""
+
+#: includes/class-licences.php:162
+msgid "monetised videos"
+msgstr ""
+
+#: includes/class-licences.php:162
+msgid "no monetised videos"
+msgstr ""
+
+#: includes/class-licences.php:163
+msgid "advertising"
+msgstr ""
+
+#: includes/class-licences.php:163
+msgid "no advertising"
+msgstr ""
+
+#: includes/class-licences.php:164
+msgid "credit required"
+msgstr ""
+
+#: includes/class-licences.php:164
+msgid "no credit needed"
+msgstr ""
+
+#. translators: %d: number of months
+#: includes/class-licences.php:166
+#, php-format
+msgid "%d month"
+msgid_plural "%d months"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-licences.php:166
+msgid "no time limit"
+msgstr ""
+
+#: includes/class-licences.php:169
+msgid "exclusive, sold once"
+msgstr ""
+
+#: includes/class-licences.php:181
+msgid "Custom licence, not reviewed by earmark"
+msgstr ""
+
+#: includes/class-licences.php:183
+msgid "Draft text, not yet checked by a lawyer"
+msgstr ""
+
+#: includes/class-marking.php:198
+#: includes/class-marking.php:284
+#: includes/class-marking.php:443
+#: includes/class-marking.php:610
+msgid "earmark sent an unexpected answer."
+msgstr ""
+
+#: includes/class-marking.php:250
+msgid "earmark already has a marking job for this ID. A new ID is requested."
+msgstr ""
+
+#: includes/class-marking.php:273
+msgid "The marking job has expired and is started again."
+msgstr ""
+
+#. translators: %s: reason
+#: includes/class-marking.php:281
+#, php-format
+msgid "This file could not be marked. %s"
+msgstr ""
+
+#: includes/class-marking.php:366
+msgid "earmark sent a file that is not audio."
+msgstr ""
+
+#: includes/class-marking.php:501
+msgid "The preview could not be saved in the uploads folder."
+msgstr ""
+
+#: includes/class-marking.php:584
+msgid "The track itself is not ready. Fix the track, then try again here."
+msgstr ""
+
+#: includes/class-marking.php:613
+msgid "This purchase has been revoked at earmark."
+msgstr ""
+
+#. translators: %s: track title
+#: includes/class-player.php:42
+#, php-format
+msgid "Play %s"
+msgstr ""
+
+#. translators: %s: track title
+#: includes/class-player.php:44
+#, php-format
+msgid "Pause %s"
+msgstr ""
+
+#. translators: 1: position, 2: length, e.g. "0:42 of 3:10"
+#: includes/class-player.php:46
+#, php-format
+msgid "%1$s of %2$s"
+msgstr ""
+
+#: includes/class-player.php:47
+msgid "This preview could not be played."
+msgstr ""
+
+#: includes/class-player.php:71
+msgid "Earmark player"
+msgstr ""
+
+#: includes/class-player.php:72
+msgid "Play your tracks and sell licences."
+msgstr ""
+
+#: includes/class-player.php:73
+msgid "Which tracks?"
+msgstr ""
+
+#: includes/class-player.php:74
+msgid "Tick nothing to show your newest tracks."
+msgstr ""
+
+#: includes/class-player.php:75
+msgid "How many of the newest tracks"
+msgstr ""
+
+#: includes/class-player.php:76
+msgid "Show licences and buy buttons"
+msgstr ""
+
+#: includes/class-player.php:77
+msgid "No finished tracks yet. Add one under Earmark > Add track."
+msgstr ""
+
+#: includes/class-player.php:179
+msgid "Playlist"
+msgstr ""
+
+#: includes/class-player.php:199
+msgid "Position in the track"
+msgstr ""
+
+#: includes/class-player.php:247
+msgid "Free"
+msgstr ""
+
+#: includes/class-player.php:252
+msgid "Buy"
+msgstr ""
+
+#: includes/class-player.php:252
+msgid "Get it free"
+msgstr ""
+
+#: includes/class-player.php:254
+#, php-format
+msgid "“%1$s” with licence %2$s"
+msgstr ""
+
+#. translators: %s: lowest price
+#: includes/class-player.php:265
+#, php-format
+msgid "Licences from %s"
+msgstr ""
+
+#: includes/class-player.php:280
+msgid "This track is no longer available."
+msgstr ""
+
+#: includes/class-plugin.php:60
+msgid "Earmark Store needs WooCommerce. Please install and activate it."
+msgstr ""
+
+#. translators: %s: track
+#: includes/class-sales.php:116
+#, php-format
+msgid "“%s” has just been sold exclusively and is no longer available. Please remove it from your cart."
+msgstr ""
+
+#. translators: %s: track
+#: includes/class-sales.php:122
+#, php-format
+msgid "Someone else is buying the exclusive licence for “%s” right now. Please choose another licence or try again later."
+msgstr ""
+
+#. translators: %s: track
+#: includes/class-sales.php:200
+#, php-format
+msgid "Earmark: “%s” had already been sold exclusively when this payment arrived. Nothing was delivered. Please refund this item."
+msgstr ""
+
+#. translators: %s: track
+#: includes/class-sales.php:207
+#, php-format
+msgid "Earmark: exclusive licence for “%s” sold. The track has left the store."
+msgstr ""
+
+#. translators: %s: track
+#: includes/class-sales.php:301
+#, php-format
+msgid "Earmark: the exclusive sale of “%s” was refunded. The track is still private; publish it again if you want to sell it."
+msgstr ""
+
+#. translators: %s: track
+#: includes/class-sales.php:304
+#, php-format
+msgid "Earmark: licence and download for “%s” revoked."
+msgstr ""
+
+#. translators: 1: track, 2: error
+#: includes/class-sales.php:401
+#, php-format
+msgid "Earmark: the file for “%1$s” could not be prepared: %2$s Use “Try again” at the item."
+msgstr ""
+
+#: includes/class-sales.php:462
+msgid "Downloads are paused because this order is not paid."
+msgstr ""
+
+#: includes/class-sales.php:464
+msgid "Your personal copy is being prepared. This usually takes a few minutes. You will get an email when it is ready."
+msgstr ""
+
+#: includes/class-sales.php:466
+msgid "Your copy is delayed. The seller has been told and will take care of it. You will get an email when it is ready."
+msgstr ""
+
+#: includes/class-sales.php:468
+msgid "This track was sold exclusively to someone else before your payment arrived. The seller will refund you."
+msgstr ""
+
+#: includes/class-sales.php:470
+msgid "This purchase was refunded. The licence is no longer valid."
+msgstr ""
+
+#: includes/class-sales.php:488
+#, php-format
+msgid "Download track (%s)"
+msgstr ""
+
+#: includes/class-sales.php:489
+msgid "Download licence"
+msgstr ""
+
+#: includes/class-sales.php:492
+msgid "Please credit it like this:"
+msgstr ""
+
+#. translators: 1: licence name, 2: version number
+#: includes/class-sales.php:508
+#, php-format
+msgid "Licence: %1$s (version %2$d)"
+msgstr ""
+
+#: includes/class-sales.php:515
+#: includes/class-sales.php:563
+msgid "Your music"
+msgstr ""
+
+#: includes/class-sales.php:560
+msgid "Track:"
+msgstr ""
+
+#: includes/class-sales.php:561
+msgid "Licence:"
+msgstr ""
+
+#: includes/class-sales.php:588
+msgid "Track"
+msgstr ""
+
+#: includes/class-sales.php:619
+msgid "The buyer’s file is being prepared"
+msgstr ""
+
+#: includes/class-sales.php:620
+msgid "Delivered"
+msgstr ""
+
+#: includes/class-sales.php:621
+msgid "Not delivered: needs your attention"
+msgstr ""
+
+#: includes/class-sales.php:622
+msgid "Not delivered: the track had already been sold exclusively. Please refund this item"
+msgstr ""
+
+#: includes/class-sales.php:623
+msgid "Refunded: licence and download revoked"
+msgstr ""
+
+#: includes/class-sales.php:627
+msgid "Refunded: download closed, the purchase ID is being revoked"
+msgstr ""
+
+#. translators: 1: licence name, 2: version number
+#: includes/class-sales.php:647
+#, php-format
+msgid "Licence %1$s, version %2$d"
+msgstr ""
+
+#: includes/class-sales.php:649
+msgid "Buyer ID sent to earmark:"
+msgstr ""
+
+#: includes/class-sales.php:651
+msgid "Purchase ID in the buyer’s file:"
+msgstr ""
+
+#: includes/class-sales.php:654
+msgid "Track ID in the file:"
+msgstr ""
+
+#: includes/class-sales.php:658
+msgid "Try again now"
+msgstr ""
+
+#. translators: %s: folder path
+#: includes/class-storage.php:48
+#, php-format
+msgid "The folder %s cannot be created or written to."
+msgstr ""
+
+#: includes/class-storage.php:136
+msgid "Ask your web host for a folder outside the public web folder and set it in wp-config.php: define( 'EARMARK_STORE_DIR', '/path/to/folder' );"
+msgstr ""
+
+#. translators: %s: error message
+#: includes/class-storage.php:141
+#, php-format
+msgid "Could not check whether your private files are protected, because this site cannot reach itself (%s)."
+msgstr ""
+
+#: includes/class-storage.php:145
+msgid "Your web server would hand out private files to anyone. Nothing has been stored."
+msgstr ""
+
+#: includes/class-track-editor.php:50
+msgid "Track and licences (Earmark)"
+msgstr ""
+
+#. translators: %d: percent
+#: includes/class-track-editor.php:62
+#, php-format
+msgid "Uploading: %d%%"
+msgstr ""
+
+#. translators: %s: file name
+#: includes/class-track-editor.php:64
+#, php-format
+msgid "%s is uploaded. Choose licences below, then save the product to start marking."
+msgstr ""
+
+#: includes/class-track-editor.php:65
+msgid "The upload failed:"
+msgstr ""
+
+#: includes/class-track-editor.php:66
+msgid "the connection was interrupted. Please choose the file again."
+msgstr ""
+
+#: includes/class-track-editor.php:67
+msgid "This file is larger than 300 MB, the most earmark accepts."
+msgstr ""
+
+#: includes/class-track-editor.php:68
+msgid "The upload is still running."
+msgstr ""
+
+#: includes/class-track-editor.php:103
+msgid "Sold exclusively. The track has left the store; buyers keep their downloads."
+msgstr ""
+
+#: includes/class-track-editor.php:107
+msgid "Marked and ready for sale."
+msgstr ""
+
+#: includes/class-track-editor.php:109
+msgid "Your track is being marked. You can close this page; it can be bought as soon as this is done."
+msgstr ""
+
+#. translators: %s: error
+#: includes/class-track-editor.php:112
+#, php-format
+msgid "The last attempt failed (%s) and is repeated automatically."
+msgstr ""
+
+#: includes/class-track-editor.php:118
+msgid "Save the product to start marking."
+msgstr ""
+
+#: includes/class-track-editor.php:150
+msgid "First connect your shop to earmark."
+msgstr ""
+
+#: includes/class-track-editor.php:150
+msgid "Go to the setup page"
+msgstr ""
+
+#: includes/class-track-editor.php:160
+msgid "Is this product a track? Choose its audio file here to sell it with licences."
+msgstr ""
+
+#: includes/class-track-editor.php:163
+msgid "Audio file"
+msgstr ""
+
+#: includes/class-track-editor.php:171
+msgid "Replace the audio file"
+msgstr ""
+
+#: includes/class-track-editor.php:171
+msgid "Choose the original in full quality"
+msgstr ""
+
+#: includes/class-track-editor.php:174
+msgid "WAV, FLAC or AIFF, up to 300 MB. MP3 works too, with lower quality. The original stays private; visitors only hear a marked preview."
+msgstr ""
+
+#: includes/class-track-editor.php:180
+msgid "Licences"
+msgstr ""
+
+#: includes/class-track-editor.php:183
+msgid "Details"
+msgstr ""
+
+#: includes/class-track-editor.php:184
+msgid "The product name above is the title of the track."
+msgstr ""
+
+#: includes/class-track-editor.php:186
+msgid "Artist"
+msgstr ""
+
+#: includes/class-track-editor.php:190
+msgid "ISRC (optional)"
+msgstr ""
+
+#: includes/class-track-editor.php:194
+msgid "Personal copy for every buyer"
+msgstr ""
+
+#: includes/class-track-editor.php:196
+msgid "As in the setup (on)"
+msgstr ""
+
+#: includes/class-track-editor.php:196
+msgid "As in the setup (off)"
+msgstr ""
+
+#: includes/class-track-editor.php:197
+msgid "On for this track"
+msgstr ""
+
+#: includes/class-track-editor.php:198
+msgid "Off for this track"
+msgstr ""
+
+#. translators: %s: ID
+#: includes/class-track-editor.php:205
+#, php-format
+msgid "earmark ID: %s"
+msgstr ""
+
+#: includes/class-track-editor.php:232
+msgid "The ISRC was not saved: it has 12 characters, for example DEABC2600001."
+msgstr ""
+
+#: includes/class-track-editor.php:252
+msgid "Choose at least one licence with a price, otherwise the track cannot be bought."
+msgstr ""
+
+#: includes/class-track-editor.php:333
+msgid "Please choose a WAV, FLAC, AIFF or MP3 file."
+msgstr ""
+
+#: includes/class-track-editor.php:336
+msgid "The file is empty or larger than 300 MB."
+msgstr ""
+
+#: includes/class-track-editor.php:344
+msgid "There is not enough free space on your web server."
+msgstr ""
+
+#: includes/class-track-editor.php:376
+msgid "This upload has expired. Please choose the file again."
+msgstr ""
+
+#: includes/class-track-editor.php:384
+msgid "The upload does not match the file."
+msgstr ""
+
+#: includes/class-track-editor.php:389
+msgid "This is not a WAV, FLAC, AIFF or MP3 file, whatever its name says."
+msgstr ""
+
+#: includes/class-track-editor.php:397
+msgid "The file could not be saved. Is the disk of your web server full?"
+msgstr ""
+
+#: includes/class-track-editor.php:455
+msgid "Not saved yet"
+msgstr ""
+
+#: includes/class-track-editor.php:456
+msgid "Being marked"
+msgstr ""
+
+#: includes/class-track-editor.php:457
+msgid "Ready"
+msgstr ""
+
+#: includes/class-track-editor.php:458
+msgid "Problem"
+msgstr ""
+
+#: includes/class-track-editor.php:462
+msgid "Sold exclusively"
+msgstr ""
+
+#. translators: 1: licence name, 2: error
+#: includes/class-track.php:149
+#, php-format
+msgid "The licence “%1$s” is not offered yet: %2$s"
+msgstr ""
+
+#: includes/emails.php:24
+msgid "Earmark: download ready"
+msgstr ""
+
+#: includes/emails.php:25
+msgid "Sent to the buyer when a personal copy has been prepared."
+msgstr ""
+
+#: includes/emails.php:34
+msgid "Your music from {site_title} is ready"
+msgstr ""
+
+#: includes/emails.php:41
+msgid "Your music is ready"
+msgstr ""
+
+#: includes/emails.php:88
+msgid "Earmark: sale needs attention"
+msgstr ""
+
+#: includes/emails.php:89
+msgid "Sent to you when a buyer’s file could not be prepared or a sale has to be refunded."
+msgstr ""
+
+#: includes/emails.php:98
+msgid "[{site_title}] A sale needs your attention"
+msgstr ""
+
+#: includes/emails.php:105
+msgid "A sale needs your attention"
+msgstr ""
+
+#. translators: 1: order number, 2: artist and title
+#: includes/emails.php:129
+#, php-format
+msgid "Order %1$s: %2$s"
+msgstr ""
+
+#: includes/emails.php:142
+msgid "Open the order"
+msgstr ""
+
+#: blocks/player/block.json
+msgctxt "block title"
+msgid "Earmark player"
+msgstr ""
+
+#: blocks/player/block.json
+msgctxt "block description"
+msgid "Play your tracks and sell licences."
+msgstr ""
+
+#: blocks/player/block.json
+msgctxt "block keyword"
+msgid "music"
+msgstr ""
+
+#: blocks/player/block.json
+msgctxt "block keyword"
+msgid "audio"
+msgstr ""
+
+#: blocks/player/block.json
+msgctxt "block keyword"
+msgid "playlist"
+msgstr ""
