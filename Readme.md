@@ -12,7 +12,7 @@ re-recorded, can look it up. Spec and decisions: [SPEC.md](SPEC.md).
 |---|---|
 | `engine/DESIGN.md` | Our clean-room watermark engine: literature, design, status |
 | `engine/bench/` | Benchmark: engines × 10 tracks × 16 attacks (runs on gamelap) |
-| `engine/wmark/` | Rust crate + CLI `wmark embed/detect` (JSON). Currently wraps audiowmark; our own engine replaces its internals |
+| `engine/wmark/` | Rust crate + CLI `wmark embed/detect/preview` (JSON). Currently wraps audiowmark; our own engine replaces its internals |
 | `server/` | Clojure API: magic-link auth, works registry, payload issuing (HMAC tag), fingerprint match, OpenTimestamps |
 | `ui/` | ClojureScript (shadow-cljs, reagent): website and desktop UI |
 | `desktop/` | Tauri 2 shell around the UI and the `wmark` crate |
@@ -26,6 +26,7 @@ pg_ctl -D ~/.local/share/audio-watermarking/pg -o "-p 5439 -k /tmp" -l ~/.local/
 
 ## engine CLI (self-contained; the MP3 roundtrip test and tests/e2e.sh use ffmpeg for test inputs)
 (cd engine/wmark && cargo build --release && cargo test --release)
+## `wmark preview` compiles LAME and needs a C compiler; --no-default-features builds without it
 
 ## server on :8090 (login links are printed to stdout in dev)
 ## WM_CORS_ORIGINS: `cargo tauri dev` serves the UI from http://localhost:1430
