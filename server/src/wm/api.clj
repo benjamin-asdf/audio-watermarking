@@ -3,6 +3,7 @@
             [clojure.string :as str]
             [malli.util :as mu]
             [muuntaja.core :as m]
+            [reitit.coercion :as rc]
             [reitit.coercion.malli :as rcm]
             [reitit.ring :as ring]
             [reitit.ring.coercion :as coercion]
@@ -10,6 +11,9 @@
             [reitit.ring.middleware.muuntaja :as muuntaja]
             [reitit.ring.middleware.parameters :as parameters]
             [wm.auth :as auth]
+            [wm.keys :as keys]
+            [wm.licences :as licences]
+            [wm.videos :as videos]
             [wm.works :as works])
   (:import (java.io File FileInputStream)
            (java.nio.file Files)
@@ -33,13 +37,29 @@
                        :body (java.io.ByteArrayInputStream. b)}
                       (not-found)))}})
 
+(defn- required-scopes
+  "Scopes of which an API key needs one: `store` covers everything, `read` only GET."
+  [request]
+  (if (= :get (:request-method request)) #{"read" "store"} #{"store"}))
+
 (defn- wrap-account
-  "Requires a valid bearer session; puts :account-id on the request."
-  [handler system]
-  (fn [request]
-    (if-let [account-id (auth/session-account system (auth/bearer-token request))]
-      (handler (assoc request :account-id account-id))
-      {:status 401 :body {:error "login required"}})))
+  "Requires a valid bearer session or API key; puts :account-id on the request.
+  key-scopes: the scopes that open the route for a key; default by request method, #{} = sessions only."
+  ([handler system] (wrap-account handler system nil))
+  ([handler system key-scopes]
+   (fn [request]
+     (let [token (auth/bearer-token request)
+           {:keys [account-id scopes]} (keys/key-access system token)]
+       (cond
+         (nil? account-id)
+         (if-let [account-id (auth/session-account system token)]
+           (handler (assoc request :account-id account-id))
+           {:status 401 :body {:error "login required"}})
+
+         (some scopes (or key-scopes (required-scopes request)))
+         (handler (assoc request :account-id account-id))
+
+         :else {:status 403 :body {:error "This API key is not allowed to do this."}})))))
 
 (def max-upload-bytes (* 300 1024 1024))
 
@@ -107,10 +127,88 @@
             (delete-tree dir)
             (.release ^java.util.concurrent.Semaphore embed-lock)))))))
 
+(defn- save-record
+  "Calls (save record) with the request's record, its licence reference checked and completed."
+  [system r save]
+  (if-let [record (licences/with-licence system (:account-id r) (get-in r [:parameters :body]))]
+    (save record)
+    {:status 422 :body {:error "This licence does not exist or belongs to another account."}}))
+
+(defn- save-licence
+  "201 with the licence (save) returns, 404 for nil, or the reason a document was refused."
+  [save]
+  (try
+    (if-let [l (save)] {:status 201 :body l} (not-found))
+    (catch clojure.lang.ExceptionInfo e
+      (let [{:keys [status error]} (ex-data e)]
+        (if (and status error) {:status status :body {:error error}} (throw e))))))
+
+(defn- licence-document
+  "Uploaded by anyone with an account, so browsers must download it, never render or sniff it."
+  [system r]
+  (let [{:keys [id v]} (get-in r [:parameters :path])]
+    (if-let [{:keys [bytes type filename]} (licences/document system id v)]
+      {:status 200
+       :headers {"Content-Type" (if (= "pdf" type) "application/pdf" "text/plain; charset=utf-8")
+                 "Content-Disposition" (str "attachment; filename=\"" filename "\"")
+                 "X-Content-Type-Options" "nosniff"}
+       :body (java.io.ByteArrayInputStream. bytes)}
+      (not-found))))
+
+(defn- store-routes
+  "API keys, licences, resolve and video reports (API-store.md)."
+  [system authed]
+  (let [session-only {:middleware [[wrap-account system #{}]]}
+        body #(get-in % [:parameters :body])
+        path #(get-in % [:parameters :path])
+        found (fn [x] (if x {:status 200 :body x} (not-found)))]
+    [["/me/keys"
+      ["" (merge session-only
+                 {:get {:handler (fn [r] {:status 200 :body {:keys (keys/list-own system (:account-id r))}})}
+                  :post {:parameters {:body keys/NewKey}
+                         :handler (fn [r] {:status 201
+                                           :headers {"Cache-Control" "no-store"}
+                                           :body (keys/create! system (:account-id r) (body r))})}})]
+      ["/:id" (merge session-only
+                     {:delete {:parameters {:path [:map [:id :uuid]]}
+                               :handler (fn [r] (if (keys/revoke! system (:account-id r) (:id (path r)))
+                                                  {:status 204}
+                                                  (not-found)))}})]]
+     ["/me/licences"
+      ["" (merge authed
+                 {:get {:handler (fn [r] {:status 200 :body {:licences (licences/list-own system (:account-id r))}})}
+                  :post {:parameters {:body licences/NewLicence}
+                         :handler (fn [r] (save-licence #(licences/create! system (:account-id r) (body r))))}})]
+      ["/:id/versions" (merge authed
+                              {:post {:parameters {:path [:map [:id :string]] :body licences/NewLicence}
+                                      :handler (fn [r] (save-licence #(licences/add-version! system (:account-id r)
+                                                                                             (:id (path r)) (body r))))}})]]
+     ;; Conflicting on purpose: the router takes the first match, and no licence has the id "presets".
+     ["/licences/presets" {:conflicting true
+                           :get {:handler (fn [_] {:status 200 :body {:licences (licences/latest-presets system)}})}}]
+     ["/licences/:id" {:conflicting true
+                       :get {:parameters {:path [:map [:id :string]]}
+                             :handler (fn [r] (found (licences/licence system (:id (path r)))))}}]
+     ["/licences/:id/versions/:v"
+      {:parameters {:path [:map [:id :string] [:v [:int {:min 1 :max 1000000}]]]}}
+      ["" {:get {:handler (fn [r] (let [{:keys [id v]} (path r)] (found (licences/licence system id v))))}}]
+      ["/document" {:get {:handler (fn [r] (licence-document system r))}}]]
+     ["/resolve" {:post {:parameters {:body [:map [:urls [:vector {:max 100} videos/Url]]]}
+                         :handler (fn [r] {:status 200 :body {:results (videos/resolve-urls system (:urls (body r)))}})}}]
+     ["/videos/report" {:middleware [[wrap-account system #{"read" "store"}]]
+                        :post {:parameters {:body [:map
+                                                   [:url videos/Url]
+                                                   [:candidates [:vector {:max 64} [:string {:max 64}]]]
+                                                   [:fingerprint {:optional true} [:vector {:max 100000} :int]]]}
+                               :handler (fn [r] (if-let [e (videos/report! system (:account-id r) (body r))]
+                                                  {:status 200 :body e}
+                                                  {:status 400 :body {:error "This is not a link to a YouTube video."}}))}}]]))
+
 (defn routes
   [{:keys [ds] :as system}]
   (let [authed {:middleware [[wrap-account system]]}]
     [["/api"
+      (store-routes system authed)
       ["/auth/request" {:post {:parameters {:body [:map
                                                    [:email [:re #"^\s*[^@\s]+@[^@\s]+\.[^@\s]+\s*$"]]
                                                    [:device {:optional true} :boolean]]}
@@ -139,21 +237,23 @@
       ["/me/works" (merge authed {:get {:handler (fn [r] {:status 200 :body (works/list-own ds (:account-id r))})}})]
       ["/works" (merge authed {:post {:parameters {:body works/Record}
                                       :handler (fn [r]
-                                                 {:status 201
-                                                  :body (works/create! system (:account-id r)
-                                                                       (get-in r [:parameters :body]))})}})]
+                                                 (save-record system r
+                                                              (fn [record]
+                                                                {:status 201
+                                                                 :body (works/create! system (:account-id r) record)})))}})]
       ["/works/:id"
        ["" {:parameters {:path [:map [:id WorkId]]}
-            :get {:handler (fn [r] (if-let [w (works/public-view ds (work-id r))]
+            :get {:handler (fn [r] (if-let [w (works/public-view system (work-id r))]
                                      {:status 200 :body w}
                                      (not-found)))}
             :put (merge authed
                         {:parameters {:body works/Record}
                          :handler (fn [r]
-                                    (if-let [v (works/update-record! system (:account-id r) (work-id r)
-                                                                     (get-in r [:parameters :body]))]
-                                      {:status 200 :body {:version v}}
-                                      (not-found)))})}]
+                                    (save-record system r
+                                                 (fn [record]
+                                                   (if-let [v (works/update-record! system (:account-id r) (work-id r) record)]
+                                                     {:status 200 :body {:version v}}
+                                                     (not-found)))))})}]
        ["/finalize" (merge authed
                            {:parameters {:path [:map [:id WorkId]]}
                             :post {:parameters {:body [:map
@@ -218,7 +318,7 @@
         (if (and allowed? (= :options (:request-method request)))
           {:status 204
            :headers {"Access-Control-Allow-Origin" origin
-                     "Access-Control-Allow-Methods" "GET, POST, PUT, OPTIONS"
+                     "Access-Control-Allow-Methods" "GET, POST, PUT, DELETE, OPTIONS"
                      "Access-Control-Allow-Headers" "Authorization, Content-Type"
                      "Access-Control-Max-Age" "600"
                      "Vary" "Origin"}}
@@ -226,10 +326,16 @@
             allowed? (update :headers assoc "Access-Control-Allow-Origin" origin "Vary" "Origin")))))))
 
 (def ^:private exception-middleware
-  "Like reitit's default, but logs unhandled errors (class + message only, no request data)."
+  "Like reitit's default, but every error body is {:error ...}, invalid requests do not echo the
+  sent values, and unhandled errors are logged (class + message only, no request data)."
   (exception/create-exception-middleware
    (merge exception/default-handlers
-          {::exception/default (fn [^Exception e request]
+          {::rc/request-coercion (fn [e _]
+                                   {:status 400
+                                    :body (assoc (select-keys (rc/encode-error (ex-data e)) [:in :humanized])
+                                                 :error "The request is not valid.")})
+           :muuntaja/decode (fn [_ _] {:status 400 :body {:error "The request body could not be parsed."}})
+           ::exception/default (fn [^Exception e request]
                                  (println "ERROR" (:request-method request) (:uri request)
                                           (.getName (class e)) (ex-message e))
                                  {:status 500 :body {:error "internal error"}})})))
@@ -242,9 +348,10 @@
     {:data {:coercion (rcm/create {:compile mu/closed-schema :strip-extra-keys false})
             :muuntaja m/instance
             :middleware [parameters/parameters-middleware
-                         muuntaja/format-middleware
+                         muuntaja/format-negotiate-middleware
+                         muuntaja/format-response-middleware
                          exception-middleware
-                         coercion/coerce-exceptions-middleware
+                         muuntaja/format-request-middleware
                          coercion/coerce-request-middleware
                          coercion/coerce-response-middleware]}})
    (ring/routes

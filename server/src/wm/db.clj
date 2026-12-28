@@ -43,6 +43,11 @@
   ;; fpcalc emits unsigned 32-bit values; store them wrapped to signed (comparison masks to 32 bits).
   (.createArrayOf conn "integer" (to-array (map unchecked-int xs))))
 
+(defn iso-time
+  "ISO 8601 UTC string of a timestamptz value, nil for nil."
+  [^java.sql.Timestamp t]
+  (some-> t .toInstant str))
+
 (defn q
   [ds sqlvec]
   (jdbc/execute! ds sqlvec opts))

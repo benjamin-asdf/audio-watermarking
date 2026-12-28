@@ -1,9 +1,11 @@
 (ns wm.works
   "Registering, finalizing, editing and looking up marked works."
-  (:require [jsonista.core :as json]
+  (:require [clojure.walk :as walk]
+            [jsonista.core :as json]
             [next.jdbc :as jdbc]
             [wm.db :as db]
             [wm.fingerprint :as fp]
+            [wm.licences :as licences]
             [wm.payload :as payload]
             [wm.tsa :as tsa])
   (:import (java.security MessageDigest)
@@ -16,12 +18,14 @@
    [:isrc {:optional true} [:re #"^[A-Z]{2}[A-Z0-9]{3}\d{7}$"]]
    [:links {:optional true} [:vector {:max 10} [:re #"^https?://\S{1,500}$"]]]
    [:contact {:optional true} [:string {:max 300}]]
-   [:license {:optional true} [:string {:max 1000}]]])
+   [:license {:optional true} [:string {:max 1000}]]
+   [:licence {:optional true} licences/Ref]])
 
 (defn- canonical
-  "Deterministic JSON bytes of a record (sorted keys) -- this is what gets timestamped."
+  "Deterministic JSON bytes of a record (sorted keys, also in nested maps) -- this is what gets
+  timestamped."
   ^bytes [record]
-  (json/write-value-as-bytes (into (sorted-map) record)))
+  (json/write-value-as-bytes (walk/postwalk #(if (map? %) (into (sorted-map) %) %) record)))
 
 (defn- sha256-hex
   [^bytes b]
@@ -115,15 +119,22 @@
       (stamp-async #(stamp-version! system work-id v))
       v)))
 
+(defn- record-licence
+  "Full Licence a record refers to, or nil."
+  [system {{:keys [id version]} :licence}]
+  (when id (licences/licence system id version)))
+
 (defn public-view
-  [ds work-id]
+  [{:keys [ds] :as system} work-id]
   (when-let [w (db/q1 ds ["SELECT id, status, created_at, finalized_at FROM works
                            WHERE id = ? AND status = 'final'" work-id])]
     (let [versions (db/q ds ["SELECT version, record_sha256, ots_status, created_at, tsa_url, tsa_time
-                              FROM work_versions WHERE work_id = ? ORDER BY version" work-id])]
+                              FROM work_versions WHERE work_id = ? ORDER BY version" work-id])
+          record (:record (latest-version ds work-id))]
       {:work-id (str (:id w))
        :registered-at (str (:finalized-at w))
-       :record (:record (latest-version ds work-id))
+       :record record
+       :licence (record-licence system record)
        :versions (mapv (fn [{:keys [tsa-url tsa-time] :as v}]
                          (-> (dissoc v :tsa-url :tsa-time)
                              (update :created-at str)
@@ -160,7 +171,7 @@
   only a payload whose HMAC tag checks out counts), optionally checked against the clip's
   fingerprint: :no-watermark | :unknown-id | :id-found (no fingerprint given) | :verified |
   :audio-differs"
-  [{:keys [ds secret engine]} candidates clip-fingerprint]
+  [{:keys [ds secret engine] :as system} candidates clip-fingerprint]
   (let [layout (payload/layouts engine)
         work-id (some (fn [hex] (let [{:keys [valid? work-id]} (payload/decode layout secret hex)]
                                   (when valid? work-id)))
@@ -170,9 +181,9 @@
     (cond
       (nil? work-id) {:status :no-watermark}
       (nil? w) {:status :unknown-id}
-      (empty? clip-fingerprint) {:status :id-found :work (public-view ds work-id)}
+      (empty? clip-fingerprint) {:status :id-found :work (public-view system work-id)}
       :else {:status (if (fp/same-recording? (:fingerprint w) clip-fingerprint) :verified :audio-differs)
-             :work (public-view ds work-id)})))
+             :work (public-view system work-id)})))
 
 (defn upgrade-pending-proofs!
   "Periodic job: turns pending OTS proofs into complete ones once Bitcoin has confirmed."
