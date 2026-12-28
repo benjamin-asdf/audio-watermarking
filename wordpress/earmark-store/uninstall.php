@@ -1,7 +1,7 @@
 <?php
 /**
- * Runs when the plugin is deleted. Settings and the API key always go. Audio, buyers' files and the
- * sales data that belongs to them are only deleted if the producer ticked that box on the setup page.
+ * Runs when the plugin is deleted. Settings and the API key always go. Audio, buyers' files, the sales
+ * data that belongs to them, albums and tags are only deleted if the producer ticked that box on the setup page.
  *
  * @package Earmark_Store
  */
@@ -13,7 +13,7 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 	$settings = get_option( 'earmark_store_settings', array() );
 	$folder   = defined( 'EARMARK_STORE_DIR' ) ? untrailingslashit( EARMARK_STORE_DIR ) : get_option( 'earmark_store_folder' );
 
-	foreach ( array( 'settings', 'key', 'licences', 'tested', 'folder_ok' ) as $name ) {
+	foreach ( array( 'settings', 'key', 'licences', 'tested', 'folder_ok', 'plan', 'vocabulary', 'flush', 'resend_records' ) as $name ) {
 		delete_option( 'earmark_store_' . $name );
 	}
 	delete_transient( 'earmark_store_scheduled' );
@@ -41,8 +41,17 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 		wp_delete_file( $file );
 	}
 	@rmdir( $previews ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions -- stays if not empty.
-	foreach ( array( 'tracks', 'sales', 'exclusive' ) as $table ) {
+	foreach ( array( 'tracks', 'sales', 'exclusive', 'analysis' ) as $table ) {
 		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . 'earmark_' . $table ) );
+	}
+	foreach ( $wpdb->get_col( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'earmark_album'" ) as $album ) {
+		wp_delete_post( (int) $album, true );
+	}
+	foreach ( array( 'genre', 'mood', 'instrument', 'keyword' ) as $category ) {
+		register_taxonomy( "earmark_$category", 'product' ); // Not registered here, because the plugin is not loaded.
+		foreach ( get_terms( array( 'taxonomy' => "earmark_$category", 'hide_empty' => false, 'fields' => 'ids' ) ) as $term ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
+			wp_delete_term( $term, "earmark_$category" );
+		}
 	}
 	delete_option( 'earmark_store_folder' );
 	delete_option( 'earmark_store_db_version' );

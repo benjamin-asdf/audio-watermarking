@@ -92,10 +92,42 @@ abstract class Marking {
 	abstract protected static function finished( array $row );
 
 	/**
+	 * What to store when the plan at earmark does not allow the work (HTTP 402); null: it has failed.
+	 *
+	 * @param array         $row Row.
+	 * @param Api_Exception $e   Answer.
+	 */
+	protected static function limited( array $row, Api_Exception $e ) {
+		unset( $row, $e );
+		return null;
+	}
+
+	/**
+	 * Explains a job that failed at earmark.
+	 *
+	 * @param string $reason Reason given by earmark, may be ''.
+	 */
+	protected static function job_failed_text( $reason ) {
+		/* translators: %s: reason */
+		return trim( sprintf( __( 'This file could not be marked. %s', 'earmark-store' ), $reason ) );
+	}
+
+	/**
+	 * Kinds of background work.
+	 */
+	private static function classes() {
+		$classes = array( Track_Marking::class, Sale_Marking::class );
+		if ( Modules::is_on( 'ai' ) ) {
+			$classes[] = Analysis_Run::class;
+		}
+		return $classes;
+	}
+
+	/**
 	 * Registers the background hooks.
 	 */
 	public static function hooks() {
-		foreach ( array( Track_Marking::class, Sale_Marking::class ) as $class ) {
+		foreach ( self::classes() as $class ) {
 			add_action( $class::$hook, array( $class, 'run' ) );
 		}
 		add_action( 'earmark_store_watch', array( __CLASS__, 'watch' ) );
@@ -277,8 +309,7 @@ abstract class Marking {
 			self::store( $row, array( 'job_id' => '' ) );
 			self::delete_job( $row['job_id'] );
 			$reason = isset( $job['error'] ) && is_string( $job['error'] ) ? sanitize_text_field( $job['error'] ) : '';
-			/* translators: %s: reason */
-			throw new Api_Exception( esc_html( sprintf( __( 'This file could not be marked. %s', 'earmark-store' ), $reason ) ), 0, true );
+			throw new Api_Exception( esc_html( static::job_failed_text( $reason ) ), 0, true );
 		}
 		if ( ! in_array( $status, array( 'queued', 'running', 'done' ), true ) ) {
 			throw new Api_Exception( esc_html__( 'earmark sent an unexpected answer.', 'earmark-store' ) );
@@ -315,6 +346,13 @@ abstract class Marking {
 		$row      = DB::row( static::$table, static::$key, $id );
 		$attempts = $row ? (int) $row['attempts'] : 0;
 		if ( ! $row || static::$working !== $row['status'] ) {
+			return null;
+		}
+		$limited = 402 === $e->getCode() ? static::limited( $row, $e ) : null;
+		if ( $limited ) {
+			if ( self::store( $row, $limited ) ) {
+				static::finished( DB::row( static::$table, static::$key, $id ) );
+			}
 			return null;
 		}
 		$final = $e->permanent || $attempts >= count( self::RETRY_AFTER );
@@ -373,7 +411,7 @@ abstract class Marking {
 	 */
 	public static function watch() {
 		global $wpdb;
-		foreach ( array( Track_Marking::class, Sale_Marking::class ) as $class ) {
+		foreach ( self::classes() as $class ) {
 			$ids = $wpdb->get_col(
 				$wpdb->prepare(
 					'SELECT %i FROM %i WHERE status = %s AND locked_until < %d LIMIT 100',
@@ -514,6 +552,20 @@ class Track_Marking extends Marking {
 	}
 
 	/**
+	 * The plan has no room: the track waits with its audio and goes on when there is room again.
+	 *
+	 * @param array         $row Track.
+	 * @param Api_Exception $e   Answer.
+	 */
+	protected static function limited( array $row, Api_Exception $e ) {
+		return array(
+			'status'   => 'limit',
+			'attempts' => 0,
+			'error'    => html_entity_decode( $e->getMessage(), ENT_QUOTES, 'UTF-8' ),
+		);
+	}
+
+	/**
 	 * The master was replaced while this ran.
 	 *
 	 * @param array $columns Result of fetch().
@@ -532,8 +584,12 @@ class Track_Marking extends Marking {
 		if ( $row ) {
 			wc_delete_product_transients( $row['product_id'] );
 		}
+		Plan::forget();
 		if ( $row && 'ready' === $row['status'] ) {
 			self::schedule_hook( 'earmark_store_record', $row['product_id'] );
+			if ( Modules::is_on( 'ai' ) && Settings::get( 'ai_auto' ) ) {
+				Analysis::request( $row['product_id'] );
+			}
 		}
 	}
 }
@@ -654,6 +710,30 @@ class Sale_Marking extends Marking {
 			'file_format' => Storage::type_of( $tmp ),
 			'file'        => Storage::move( $tmp, 'files' ),
 		);
+	}
+
+	/**
+	 * The plan has no purchase IDs: the buyer has paid and gets the track's marked file instead.
+	 *
+	 * @param array         $row Sale.
+	 * @param Api_Exception $e   Answer.
+	 */
+	protected static function limited( array $row, Api_Exception $e ) {
+		$track = Track::get( $row['product_id'] );
+		if ( $row['purchase_id'] || ! $track || 'ready' !== $track['status'] ) {
+			return null;
+		}
+		Plan::forget();
+		$order = wc_get_order( $row['order_id'] );
+		if ( $order ) {
+			/* translators: 1: reason, 2: track */
+			$order->add_order_note( sprintf( __( 'Earmark: %1$s The buyer of “%2$s” got the file with the track ID instead of a personal copy.', 'earmark-store' ), html_entity_decode( $e->getMessage(), ENT_QUOTES, 'UTF-8' ), $row['title'] ) );
+		}
+		return array(
+			'personal' => 0,
+			'attempts' => 0,
+			'error'    => '',
+		) + Sales::shared_file( $track );
 	}
 
 	/**

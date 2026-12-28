@@ -12,10 +12,17 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Track data and the variations that go with it.
  *
- * Status: new (saved, waiting), marking (background work), ready, failed.
+ * Status: new (saved, waiting), marking (background work), ready, failed, limit (waits for room in the plan).
  */
 class Track {
 	const ATTRIBUTE = 'licence';
+
+	/**
+	 * Tracks known to be for sale while a list is drawn, id => true.
+	 *
+	 * @var array
+	 */
+	private static $sellable = array();
 
 	/**
 	 * Track row of a product, or null if the product is not a track.
@@ -24,6 +31,29 @@ class Track {
 	 */
 	public static function get( $product_id ) {
 		return DB::row( 'tracks', 'product_id', $product_id );
+	}
+
+	/**
+	 * Rows of several tracks by product id.
+	 *
+	 * @param int[] $ids Products.
+	 */
+	public static function many( array $ids ) {
+		global $wpdb;
+		if ( ! $ids ) {
+			return array();
+		}
+		// phpcs:ignore WordPress.DB.PreparedSQL -- integers only.
+		return array_column( $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE product_id IN (' . implode( ',', array_map( 'intval', $ids ) ) . ')', DB::table( 'tracks' ) ), ARRAY_A ), null, 'product_id' );
+	}
+
+	/**
+	 * Saves two queries per variation while a list is drawn whose tracks were just selected as sellable.
+	 *
+	 * @param int[] $ids Products; an empty list ends it.
+	 */
+	public static function assume_sellable( array $ids ) {
+		self::$sellable = array_fill_keys( $ids, true );
 	}
 
 	/**
@@ -36,6 +66,8 @@ class Track {
 		add_filter( 'woocommerce_attribute_label', array( __CLASS__, 'filter_attribute_label' ), 10, 2 );
 		add_action( 'before_delete_post', array( __CLASS__, 'on_delete' ) );
 		add_action( 'earmark_store_record', array( __CLASS__, 'send_record' ) );
+		add_action( 'earmark_store_check_records', array( __CLASS__, 'check_records' ) );
+		add_filter( 'woocommerce_product_add_to_cart_text', array( __CLASS__, 'filter_button_text' ), 10, 2 );
 	}
 
 	/**
@@ -58,11 +90,14 @@ class Track {
 	}
 
 	/**
-	 * Whether every buyer of this track gets a copy with an own ID.
+	 * Whether every buyer of this track gets a copy with an own ID (module "Purchase IDs").
 	 *
 	 * @param array $track Track row.
 	 */
 	public static function is_personal( array $track ) {
+		if ( ! Modules::is_on( 'purchase_ids' ) ) {
+			return false;
+		}
 		return '' === $track['personal'] ? (bool) Settings::get( 'personal' ) : 'yes' === $track['personal'];
 	}
 
@@ -72,6 +107,9 @@ class Track {
 	 * @param int $product_id Product.
 	 */
 	public static function is_sellable( $product_id ) {
+		if ( isset( self::$sellable[ $product_id ] ) ) {
+			return true;
+		}
 		$track = self::get( $product_id );
 		return $track && 'ready' === $track['status'] && ! Exclusive::is_sold( $product_id );
 	}
@@ -222,6 +260,7 @@ class Track {
 			if ( $old['job_id'] ) { // An open job counts against earmark's limit until it is deleted.
 				as_schedule_single_action( time(), 'earmark_store_drop_job', array( $old['job_id'] ), Marking::GROUP );
 			}
+			Analysis::forget( $product_id );
 			Storage::release( $old['master'] );
 			Storage::release( $old['marked'] );
 			Storage::delete_preview( $old['preview'] );
@@ -270,13 +309,17 @@ class Track {
 		if ( Settings::get( 'contact' ) ) {
 			$record['contact'] = mb_substr( Settings::get( 'contact' ), 0, 300 );
 		}
-		if ( 1 === count( $licences ) ) {
-			$record['licence'] = array(
-				'id'      => $licences[0]['id'],
-				'version' => $licences[0]['version'],
+		$offered = array();
+		foreach ( array_slice( $licences, 0, 20 ) as $licence ) { // earmark takes at most 20.
+			$offered[] = array(
+				'id'      => $licence['id'],
+				'version' => $licence['version'],
 			);
-		} elseif ( $licences ) { // A record holds one licence at most; several are named as text.
-			$record['license'] = mb_substr( 'Licences sold at the linked page: ' . implode( ', ', wp_list_pluck( $licences, 'name' ) ), 0, 1000 );
+		}
+		if ( 1 === count( $offered ) ) {
+			$record['licence'] = $offered[0];
+		} elseif ( $offered ) {
+			$record['licences'] = $offered;
 		}
 		return $record;
 	}
@@ -317,6 +360,25 @@ class Track {
 	}
 
 	/**
+	 * Background: finds public records that no longer match the track, 50 tracks at a time.
+	 *
+	 * @param int $after Continue after this product.
+	 */
+	public static function check_records( $after = 0 ) {
+		global $wpdb;
+		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT product_id FROM %i WHERE status = 'ready' AND product_id > %d ORDER BY product_id LIMIT 50", DB::table( 'tracks' ), $after ) );
+		foreach ( $ids as $id ) {
+			$track = self::get( $id );
+			if ( $track && self::record_hash( self::record( $track ) ) !== $track['record_sha256'] ) {
+				Marking::schedule_hook( 'earmark_store_record', $id );
+			}
+		}
+		if ( 50 === count( $ids ) ) {
+			as_enqueue_async_action( 'earmark_store_check_records', array( (int) end( $ids ) ), Marking::GROUP );
+		}
+	}
+
+	/**
 	 * After the exclusive sale: the track leaves the store.
 	 *
 	 * @param int $product_id Product.
@@ -342,6 +404,7 @@ class Track {
 		$track = self::get( $post_id );
 		if ( $track ) {
 			$wpdb->delete( DB::table( 'tracks' ), array( 'product_id' => $post_id ) );
+			Analysis::forget( $post_id );
 			Storage::release( $track['master'] );
 			Storage::release( $track['marked'] );
 			Storage::delete_preview( $track['preview'] );
@@ -368,7 +431,7 @@ class Track {
 	 * @param \WC_Product $product      Product.
 	 */
 	public static function filter_sold_individually( $individually, $product ) {
-		return $individually || ( $product->is_type( 'variation' ) && self::licence_of( $product ) );
+		return $individually || ( $product->is_type( 'variation' ) ? (bool) self::licence_of( $product ) : $product->is_type( 'variable' ) && self::get( $product->get_id() ) );
 	}
 
 	/**
@@ -379,6 +442,16 @@ class Track {
 	 */
 	public static function filter_needs_processing( $needs, $product ) {
 		return $needs && ! self::licence_of( $product );
+	}
+
+	/**
+	 * Button in WooCommerce's own product lists.
+	 *
+	 * @param string      $text    Text.
+	 * @param \WC_Product $product Product.
+	 */
+	public static function filter_button_text( $text, $product ) {
+		return $product->is_type( 'variable' ) && self::get( $product->get_id() ) ? __( 'Listen and choose a licence', 'earmark-store' ) : $text;
 	}
 
 	/**

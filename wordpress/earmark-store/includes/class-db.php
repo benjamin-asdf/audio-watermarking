@@ -1,6 +1,6 @@
 <?php
 /**
- * The plugin's three tables.
+ * The plugin's four tables.
  *
  * @package Earmark_Store
  */
@@ -11,17 +11,18 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Tables: tracks (one row per product), sales (one row per order item), exclusive (one row per track
- * whose exclusive licence is reserved or sold; the primary key makes it sellable once).
+ * whose exclusive licence is reserved or sold; the primary key makes it sellable once), analysis (one
+ * row per track with its suggested tags; private until the producer publishes them).
  */
 class DB {
-	const VERSION = '1';
+	const VERSION = '2';
 
 	const LOCK_SECONDS = 1800;
 
 	/**
 	 * Full name of a table.
 	 *
-	 * @param string $name tracks, sales or exclusive.
+	 * @param string $name tracks, sales, exclusive or analysis.
 	 */
 	public static function table( $name ) {
 		global $wpdb;
@@ -32,7 +33,8 @@ class DB {
 	 * Creates or updates the tables when the schema version changed.
 	 */
 	public static function install() {
-		if ( get_option( 'earmark_store_db_version' ) === self::VERSION ) {
+		$before = get_option( 'earmark_store_db_version' );
+		if ( self::VERSION === $before ) {
 			return;
 		}
 		global $wpdb;
@@ -56,6 +58,8 @@ class DB {
   preview varchar(100) NOT NULL DEFAULT '',
   duration double NOT NULL DEFAULT 0,
   peaks longtext NOT NULL,
+  bpm double NOT NULL DEFAULT 0,
+  music_key varchar(12) NOT NULL DEFAULT '',
   record_sha256 char(64) NOT NULL DEFAULT '',
   job_id varchar(64) NOT NULL DEFAULT '',
   attempts int(10) unsigned NOT NULL DEFAULT 0,
@@ -108,7 +112,45 @@ class DB {
   PRIMARY KEY  (product_id)
 ) $collate;"
 		);
+		$analysis = self::table( 'analysis' );
+		dbDelta(
+			"CREATE TABLE $analysis (
+  product_id bigint(20) unsigned NOT NULL,
+  status varchar(20) NOT NULL DEFAULT 'running',
+  work_id varchar(20) NOT NULL DEFAULT '',
+  master varchar(100) NOT NULL DEFAULT '',
+  job_id varchar(64) NOT NULL DEFAULT '',
+  attempts int(10) unsigned NOT NULL DEFAULT 0,
+  error text NOT NULL,
+  result longtext NOT NULL,
+  locked_until bigint(20) unsigned NOT NULL DEFAULT 0,
+  updated_at bigint(20) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY  (product_id),
+  KEY status (status)
+) $collate;"
+		);
+		if ( '1' === $before ) {
+			self::upgrade_from_1();
+		}
 		update_option( 'earmark_store_db_version', self::VERSION );
+	}
+
+	/**
+	 * Purchase IDs became a module: it is on where they were in use. Public records of tracks with
+	 * several licences are sent again, because they now list the licences themselves.
+	 */
+	private static function upgrade_from_1() {
+		global $wpdb;
+		$saved  = get_option( Settings::OPTION, array() );
+		$single = $wpdb->get_var( $wpdb->prepare( "SELECT 1 FROM %i WHERE personal = 'yes' LIMIT 1", self::table( 'tracks' ) ) );
+		if ( ! empty( $saved['personal'] ) || $single ) {
+			$saved['modules'] = array( 'purchase_ids' );
+		} else {
+			unset( $saved['personal'] ); // Never used, so that the module starts with its own default.
+		}
+		update_option( Settings::OPTION, $saved, true );
+		update_option( 'earmark_store_resend_records', 1 );
+		delete_transient( 'earmark_store_scheduled' );
 	}
 
 	/**

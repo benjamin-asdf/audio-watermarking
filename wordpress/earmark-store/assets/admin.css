@@ -25,3 +25,77 @@
 .earmark-admin-sale { margin-top: 8px; }
 .earmark-admin-sale p { margin: 4px 0; }
 .column-earmark { width: 10%; }
+
+/* Modules */
+.earmark-core { border-left: 4px solid #2271b1 !important; }
+.earmark-modules { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.earmark-setup .earmark-module { display: flex; flex-direction: column; margin: 0; padding: 4px 20px 18px; }
+.earmark-setup .earmark-module.is-on { border-color: #2271b1; }
+.earmark-module form { margin-top: auto; padding-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.earmark-module .dashicons { color: #2271b1; }
+.earmark-setup .earmark-off { margin-left: auto; color: #b32d2e; }
+#earmark-plan progress { width: 100%; max-width: 420px; height: 14px; }
+
+/* Look */
+.earmark-look-page.earmark-setup { max-width: none; }
+.earmark-look-columns { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.earmark-look-columns section { margin: 0; }
+.earmark-look { padding: 12px 0; border-top: 1px solid #dcdcde; }
+.earmark-look-choice { display: block; }
+.earmark-swatches { display: inline-flex; margin: 0 6px 0 2px; border: 1px solid #8c8f94; border-radius: 4px; overflow: hidden; vertical-align: middle; }
+.earmark-swatches span { width: 18px; height: 18px; }
+.earmark-look-values { display: none; padding: 4px 0 0 26px; }
+.earmark-look:has(input[name="look"]:checked) .earmark-look-values { display: block; }
+.earmark-look-values p { margin: 8px 0; }
+.earmark-look-values input[type="color"] { width: 46px; height: 30px; padding: 2px; vertical-align: middle; margin-right: 6px; }
+.earmark-look-values input[type="range"] { vertical-align: middle; }
+.earmark-look-preview { position: sticky; top: 46px; }
+.earmark-look-preview [aria-pressed="true"] { background: #2271b1; border-color: #2271b1; color: #fff; }
+.earmark-frame { height: 640px; overflow: hidden; border: 1px solid #8c8f94; border-radius: 4px; background: #f0f0f1; }
+.earmark-frame iframe { border: 0; transform-origin: 0 0; display: block; }
+@media (max-width: 1100px) { .earmark-look-columns { grid-template-columns: 1fr; } }
+
+/* Albums */
+.earmark-hint { font-size: 14px; }
+.earmark-kind-choice label { display: block; margin: 6px 0; }
+#earmark-chosen, #earmark-others { margin: 8px 0; max-width: 720px; }
+#earmark-chosen { list-style: none; counter-reset: track; }
+#earmark-chosen li, #earmark-others li { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; padding: 6px 8px; background: #fff; border: 1px solid #dcdcde; border-radius: 4px; }
+#earmark-chosen li[data-id] { counter-increment: track; cursor: grab; }
+#earmark-chosen li[data-id]::before { content: counter(track); min-width: 1.6em; color: #50575e; text-align: right; }
+#earmark-others li { border-color: transparent; background: none; padding: 2px 8px; }
+.earmark-track-name { flex: 1; overflow-wrap: anywhere; }
+.earmark-grip { color: #787c82; }
+#earmark-chosen .ui-sortable-placeholder { visibility: visible !important; border: 1px dashed #2271b1; background: #f0f6fc; }
+
+/* Tags and suggestions */
+.earmark-tagfield { display: flex; align-items: flex-start; margin: 0 0 12px; }
+.earmark-tagfield > label { flex: 0 0 200px; padding-top: 5px; }
+.earmark-tagfield > div { flex: 1; min-width: 0; }
+.earmark-words { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
+.earmark-words:not(:empty) { margin: 0 6px 4px 0; }
+.earmark-word { display: inline-flex; align-items: center; padding: 0 2px 0 10px; border-radius: 14px; background: #2271b1; color: #fff; line-height: 26px; }
+.earmark-word button { width: 24px; height: 24px; border: 0; background: none; color: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
+.earmark-suggested { margin: 6px 0 0; }
+.earmark-suggested > span { color: #50575e; }
+.earmark-chip { margin: 0 2px 4px 0; padding: 2px 10px; border: 1px dashed #2271b1; border-radius: 14px; background: #f0f6fc; color: #135e96; cursor: pointer; }
+.earmark-chip:hover { background: #dcebf8; }
+.earmark-chip:disabled { border-color: #c3c4c7; background: none; color: #646970; cursor: default; }
+.earmark-suggested-numbers { margin-left: 204px; }
+.earmark-bpm-field input[type="number"] { width: 90px; }
+.earmark-review-page.earmark-setup { max-width: 1100px; }
+.earmark-review-row { margin: 0 0 12px; padding: 14px 18px; background: #fff; border: 1px solid #dcdcde; border-radius: 6px; }
+.earmark-review-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 14px; }
+.earmark-review-head audio { height: 32px; margin-left: auto; }
+.earmark-review-tags { margin: 10px 0; }
+.earmark-review-label { display: inline-block; width: 100px; color: #50575e; }
+.earmark-tick { display: inline-block; margin: 0 14px 6px 0; }
+.earmark-review-numbers { display: flex; flex-wrap: wrap; gap: 4px 28px; }
+.earmark-review-numbers p { margin: 0; }
+.earmark-review-numbers .earmark-field label { min-width: 0; margin-right: 6px; }
+.earmark-review-numbers select { width: auto; }
+.earmark-review-actions { position: sticky; bottom: 0; padding: 12px 0; background: #f0f0f1; }
+@media (max-width: 782px) {
+	.earmark-tagfield { display: block; }
+	.earmark-suggested-numbers { margin-left: 0; }
+}
