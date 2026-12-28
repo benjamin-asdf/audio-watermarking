@@ -5,10 +5,16 @@
             [wm.ui.api :as api]
             [wm.ui.keys :as keys-ui]
             [wm.ui.licences :as licences]
+            [wm.ui.plan :as plan]
             [wm.ui.platform :as platform]
+            [wm.ui.privacy :as privacy]
             [wm.ui.youtube :as youtube]))
 
 (def product "Earmark")
+
+(def source-url "https://github.com/benjamin-asdf/audio-watermarking")
+;; Installers for Linux, macOS and Windows, built by .github/workflows/desktop-release.yml.
+(def desktop-app-url (str source-url "/releases/latest"))
 
 ;; ---------------------------------------------------------------------------
 ;; routing
@@ -26,6 +32,7 @@
     #"/licences" [:licences]
     #"/keys" [:keys]
     #"/youtube" [:youtube]
+    #"/privacy" [:privacy]
     #"/w/(\d+)" :>> (fn [[_ id]] [:work id])
     [:not-found]))
 
@@ -47,15 +54,17 @@
 ;; shared pieces
 
 (defn account-nav
-  "Tabs of the account pages. API keys are managed on the website only: they are for other programs,
+  "Tabs of the account pages, and the plan with its usage. API keys are managed on the website only: they are for other programs,
   and the app itself signs in with a session."
   [current]
-  [:nav.tabs {:aria-label "Account"}
-   (for [[page path label] [[:works "/works" "Works"] [:licences "/licences" "Licences"] [:keys "/keys" "API keys"]]
-         :when (not (and (= :keys page) (platform/desktop?)))]
-     (if (= page current)
-       ^{:key path} [:span {:aria-current "page"} label]
-       ^{:key path} [link path label]))])
+  [:<>
+   [:nav.tabs {:aria-label "Account"}
+    (for [[page path label] [[:works "/works" "Works"] [:licences "/licences" "Licences"] [:keys "/keys" "API keys"]]
+          :when (not (and (= :keys page) (platform/desktop?)))]
+      (if (= page current)
+        ^{:key path} [:span {:aria-current "page"} label]
+        ^{:key path} [link path label]))]
+   [plan/usage]])
 
 (defn- signed-out!
   []
@@ -201,7 +210,11 @@
             (when (:work result) [record-card (assoc (:work result) :purchase (:purchase result))])])
          [:section.artists
           [:h2 "Artists: mark your music"]
-          [:p product " hides an inaudible ID in your track, right on your computer: your audio is never uploaded. "
+          [:p product " hides an inaudible ID in your track. "
+           (if (platform/desktop?)
+             "This happens on your computer, your audio is not uploaded. "
+             [:<> "The " [:a {:href desktop-app-url :rel "noopener"} "desktop app"] " does this on your computer, without "
+              "uploading your audio. If you mark a track on this website, we delete the upload right after marking. "])
            "Attach who you are and where to find you. Anyone who finds the track can look it up here."]
           [link (if (api/session) "/mark" "/login") "Get started →"]]]))))
 
@@ -321,12 +334,9 @@
   [{:keys [status body]}]
   (cond (= 401 status) "Please sign in again."
         (string? (:error body)) (:error body)
+        (= 413 status) "The file is too large."
         (= 400 status) "Please check the fields (ISRC like DEA123456789, links starting with https://)."
         :else (str "Server error " status)))
-
-(def source-url "https://github.com/benjamin-asdf/audio-watermarking")
-;; Installers for Linux, macOS and Windows, built by .github/workflows/desktop-release.yml.
-(def desktop-app-url (str source-url "/releases/latest"))
 
 (defn- save-blob!
   "Hands a downloaded file to the browser's save dialog."
@@ -346,7 +356,8 @@
             fail! (fn [e] (swap! state assoc :step :form :error (if (map? e) (error-text e) (str e))))]
         [:div
          [:p "Upload your track. We add the mark, register it and send the marked copy back."]
-         [:p.small "We don't keep your file: it is deleted as soon as the marked copy is sent back. The code is "
+         [:p.small "We don't keep your file: it is deleted as soon as the marked copy is sent back ("
+          [link "/privacy" "privacy"] "). The code is "
           [:a {:href source-url :rel "noopener"} "open source"] ", so you can check what happens to it. "
           "Prefer to keep your audio on your computer? Mark offline with the "
           [:a {:href desktop-app-url :rel "noopener"} "desktop app"] " for Linux, macOS and Windows."]
@@ -373,7 +384,7 @@
                                                    (fail! res)))))
                                     (fail! resp))))
                          (.catch fail!)))}
-            [:label "Audio file (WAV, FLAC or AIFF is best, up to 150 MB)"
+            [:label "Audio file (WAV, FLAC or AIFF is best, up to 300 MB)"
              [drop-zone {:label (if file
                                   [:span [:code.path (.-name file)] [:br] [:span.small "Drop or click to change"]]
                                   "Drop your track here, or click to choose")
@@ -515,6 +526,7 @@
        :works [works-page]
        :mark [mark-page]
        :youtube [youtube/page {:link link :desktop-app-url desktop-app-url}]
+       :privacy [privacy/page]
        :work ^{:key arg} [work-page arg]
        :licences [licences/page {:nav (when (api/session) [account-nav :licences])
                                  :sign-in [link "/login" "Sign in"]
@@ -525,6 +537,7 @@
        [:main [:h1 "Not found"] [link "/" "Home"]])
      ;; AGPL section 13: users of the hosted service get a link to its source.
      [:footer.small product " · "
+      [link "/privacy" "Privacy"] " · "
       [:a {:href source-url :rel "noopener"} "open source (AGPL)"] " · "
       [:a {:href "https://benjamin-schwerdtner.de/" :rel "noopener"} "benjamin-schwerdtner.de"]]]))
 

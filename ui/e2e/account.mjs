@@ -89,6 +89,7 @@ async function run(name, contextOptions) {
     await go('/login#dev');
     await page.waitForURL(`${ROOT}/works`);
     await visible(text('Old Song'));
+    ok(await visible(page.locator('.plan', { hasText: 'Free plan · 3 of 10 marked tracks · purchase IDs not included' })), 'plan and usage are shown');
     await shot('works');
 
     // Licences page
@@ -127,6 +128,24 @@ async function run(name, contextOptions) {
     await button('Save new version').click();
     ok(await visible(text('Podcast licence, version 3')), 'next version saved');
     await shot('licences-saved');
+
+    // Deleting: refused while in use, also by an earlier version of a record
+    await button('Delete Podcast licence').click();
+    expectedStatus = 409;
+    await button('Delete licence').click();
+    ok(await visible(page.getByRole('alert').filter({ hasText: 'used by a track or a sale' })), 'a licence in use is not deleted');
+    await shot('licence-delete');
+    await button('Keep it').click();
+    ok(await visible(button('Delete Podcast licence')) && await visible(page.getByRole('heading', { name: 'Presets' })), 'keeping it closes the question');
+    expectedStatus = null;
+    await button('Delete Film licence').click();
+    await button('Delete licence').click();
+    ok(await visible(page.getByRole('status').filter({ hasText: 'Film licence' })) && await film.count() === 0, 'an unused licence is deleted');
+
+    // Privacy
+    await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy' }).click();
+    ok(await visible(text('Draft.')) && await page.locator('main mark').count() > 0, 'privacy page is marked as a draft with open points');
+    await shot('privacy');
 
     // Marking with a licence
     await go('/mark');

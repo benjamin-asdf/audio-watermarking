@@ -33,6 +33,8 @@ pg_ctl -D ~/.local/share/audio-watermarking/pg -o "-p 5439 -k /tmp" -l ~/.local/
 (cd server && WM_CORS_ORIGINS=http://localhost:1430,http://127.0.0.1:1430 \
    WM_WMARK_CMD=$PWD/../engine/wmark/target/release/wmark clojure -M:run)
 (cd server && clojure -M:test)
+## upload load test: 6 × 200 MB at once; start the server with production's heap (clojure -J-Xmx512m -M:prod)
+python3 server/e2e/uploads.py <base-url> <server log> <track.wav> <WM_JOBS_DIR> <the server's java.io.tmpdir>
 
 ## web UI → server/resources/public/js
 (cd ui && npm install && npx shadow-cljs watch app)
@@ -75,6 +77,38 @@ One worker marks one file at a time and shares its lock with `/embed`, which ans
 runs. Jobs cut off by a restart run again, at most 3 times in total. An account can have 5 jobs with
 files on the server, finished ones included until they are deleted or expire. Uploads are refused
 with 503 when the disk has less than 3 GB free.
+
+Uploads (at most 300 MB) are streamed to disk and never lie in the heap; a missing login, a used-up
+plan or a full queue is answered before the body is read. At most 20 uploads to `/detect` and `/embed`
+run at a time, and one detection. The website's privacy page (`ui/src/wm/ui/privacy.cljs`, a draft
+with open points) states these facts: change it together with the code.
+
+## Limits per account
+
+| What | Limit |
+|---|---|
+| Own licences | 50, their documents 100 MB in total over all versions |
+| API keys | 20 that are not revoked |
+| Marking jobs with files on the server | 5 |
+
+`DELETE /api/me/licences/:id` removes an own licence with all versions; 409 while any version of a
+work record or any purchase refers to it.
+
+## Plans
+
+Every account has a plan, `free` (10 marked tracks, no purchase IDs) or `pro` (300, purchase IDs), see
+`wm.plans`. Limits are enforced only with `WM_ENFORCE_PLANS=true` (off by default, set in
+`infra/remote/earmark.service`). They only refuse new things: existing tracks and purchases above the
+limit stay fully usable. There is no payment; the operator changes the plan:
+
+```sh
+(cd server && clojure -J-Xmx128m -M -m wm.admin plan <email>)            # show, uses WM_DB_URL
+(cd server && clojure -J-Xmx128m -M -m wm.admin plan <email> pro)        # or free
+## on the server, as root: systemd reads the database URL, so it is never on a command line
+systemd-run --quiet --pipe --wait --collect -p User=earmark -p EnvironmentFile=/opt/earmark/.env \
+  -p Environment=HOME=/opt/earmark/home -p WorkingDirectory=/opt/earmark/code \
+  /usr/local/bin/clojure -J-Xmx128m -M -m wm.admin plan <email> pro
+```
 
 ## Business
 

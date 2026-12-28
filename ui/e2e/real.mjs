@@ -70,6 +70,16 @@ try {
   await page.screenshot({ path: join(shots, 'work.png'), fullPage: true });
   ok('track marked, public page shows the licence');
 
+  await page.goto(`${base}/licences`);
+  await page.locator('.plan', { hasText: /Free plan · 1 of \d+ marked tracks/ }).waitFor();
+  ok('plan counts the marked track');
+  await button('Delete Real licence').click();
+  await button('Delete licence').click();
+  await page.getByRole('alert').filter({ hasText: 'used by a track or a sale' }).waitFor();
+  assert.equal(problems.length, 1, 'only the refused deletion is logged as an error');
+  problems.length = 0;
+  ok('licence in use cannot be deleted');
+
   const clip = join(shots, 'clip.mp3');
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', '30', '-t', '20', '-i', marked, '-b:a', '128k', clip]);
   await page.goto(`${base}/`);
