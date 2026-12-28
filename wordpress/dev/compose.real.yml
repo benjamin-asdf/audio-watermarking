@@ -17,3 +17,9 @@ networks:
   default:
     ipam:
       config: [{subnet: 172.31.247.0/24, gateway: 172.31.247.1}]
+## Own volumes: the demo shop's data stays untouched.
+volumes:
+  earmark-wp-db:
+    name: earmark-wp-real-db
+  earmark-wp-html:
+    name: earmark-wp-real-html

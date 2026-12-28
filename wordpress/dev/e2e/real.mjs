@@ -85,7 +85,7 @@ try {
   const shared = await buy(music, 'Creator');
   found = await lookup(await downloaded(shared.page));
   check(found.status === 'verified' && found.work['work-id'] === String(track.work_id) && !found.purchase, 'a clip of the download leads to the track');
-  console.log('  info licence shown for the track: ' + (found.work.licence?.name || 'none') + '; free text: ' + (found.work.record.license || 'none'));
+  check(found.work.licences.map((l) => l.id).sort().join() === 'commercial,creator' && !found.work.licence, 'and shows both licences it is offered under');
 
   step('Purchase with purchase IDs');
   php("Earmark_Store\\Modules::set('purchase_ids', true); Earmark_Store\\Settings::save(array('personal' => false));");
