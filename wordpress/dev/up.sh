@@ -37,9 +37,10 @@ if ! ./wp.sh core is-installed 2>/dev/null; then
     --admin_email=producer@example.test --skip-email --prompt=admin_password \
     < "$EARMARK_WP_STATE/admin" >/dev/null 2>&1
   ./wp.sh core is-installed
+  ## Before WooCommerce is there: this starts a second WP-CLI with PHP's default memory limit.
+  ./wp.sh rewrite structure '/%postname%/' --quiet
 fi
 if ! ./wp.sh plugin is-active earmark-store 2>/dev/null; then
-  ./wp.sh rewrite structure '/%postname%/' --quiet
   ./wp.sh plugin is-installed woocommerce || ./wp.sh plugin install woocommerce --quiet
   ./wp.sh plugin activate woocommerce --quiet
   ## Right after its activation WooCommerce ends some WP-CLI runs early and silently, so both steps
