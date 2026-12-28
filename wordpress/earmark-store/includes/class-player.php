@@ -60,6 +60,8 @@ class Player {
 		add_action( 'woocommerce_variable_add_to_cart', array( __CLASS__, 'on_product_page' ), 30 );
 		add_filter( 'render_block_woocommerce/add-to-cart-with-options', array( __CLASS__, 'replace_cart_block' ), 10, 3 );
 
+		add_filter( 'woocommerce_product_get_image_id', array( __CLASS__, 'filter_image' ), 10, 2 );
+
 		add_shortcode( 'earmark_player', array( __CLASS__, 'shortcode' ) );
 		register_block_type( EARMARK_STORE_PATH . 'blocks/player', array( 'render_callback' => array( __CLASS__, 'block' ) ) );
 		add_action( 'enqueue_block_editor_assets', array( __CLASS__, 'editor_data' ) );
@@ -323,6 +325,16 @@ class Player {
 	}
 
 	/**
+	 * WooCommerce shows the album's cover for a track without a picture of its own.
+	 *
+	 * @param int|string  $image_id Picture.
+	 * @param \WC_Product $product  Product.
+	 */
+	public static function filter_image( $image_id, $product ) {
+		return ! $image_id && $product->is_type( 'variable' ) && Modules::is_on( 'albums' ) ? Albums::cover_of_track( $product->get_id() ) : $image_id;
+	}
+
+	/**
 	 * A cover as an image or as a neutral placeholder. Decorative: the title stands next to it.
 	 *
 	 * @param int    $attachment_id Picture, 0 for the placeholder.
@@ -460,9 +472,19 @@ class Player {
 			return '<div class="earmark-choose"><p class="earmark-choose-title">' . esc_html__( 'Choose your licence', 'earmark-store' ) . '</p>' . $cards
 				. '<p class="earmark-promise">' . esc_html__( 'After payment you get the full track and the text of your licence. The file carries an inaudible ID that leads back to this track and its licences.', 'earmark-store' ) . '</p></div>';
 		}
-		$from = html_entity_decode( wp_strip_all_tags( wc_price( min( $prices ) ) ), ENT_QUOTES, 'UTF-8' );
-		/* translators: %s: lowest price */
-		return '<details class="earmark-licences"><summary>' . esc_html( sprintf( __( 'Licences from %s', 'earmark-store' ), $from ) ) . '</summary>' . $cards . '</details>';
+		$paid = array_filter( $prices );
+		$from = $paid ? html_entity_decode( wp_strip_all_tags( wc_price( min( $paid ) ) ), ENT_QUOTES, 'UTF-8' ) : '';
+		if ( ! $paid ) {
+			$text = __( 'Free licence', 'earmark-store' );
+		} elseif ( count( $paid ) < count( $prices ) ) {
+			/* translators: %s: lowest price */
+			$text = sprintf( __( 'Free or from %s', 'earmark-store' ), $from );
+		} else {
+			/* translators: %s: lowest price */
+			$text = sprintf( __( 'Licences from %s', 'earmark-store' ), $from );
+		}
+		/* translators: %s: track title */
+		return '<details class="earmark-licences"><summary>' . esc_html( $text ) . '<span class="screen-reader-text"> ' . esc_html( sprintf( __( 'for “%s”', 'earmark-store' ), $title ) ) . '</span></summary>' . $cards . '</details>';
 	}
 
 	/**

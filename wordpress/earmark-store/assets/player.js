@@ -135,6 +135,7 @@
 		buttons.append( bar.previous, bar.play, bar.next );
 		box.append( bar.list, bar.cover, bar.names, buttons, bar.seek, bar.time, bar.toggle, audio );
 		bar.root.append( box );
+		bar.box = box;
 		bar.root.hidden = true;
 		document.body.append( bar.root );
 
@@ -221,7 +222,7 @@
 		if ( ! on ) {
 			return;
 		}
-		bar.root.classList.toggle( 'is-playing', ! audio.paused );
+		bar.box.classList.toggle( 'is-playing', ! audio.paused );
 		bar.play.setAttribute( 'aria-label', ( audio.paused ? t.play : t.pause ).replace( '%s', track.title ) );
 		bar.next.disabled = ! queue[ index + 1 ];
 		bar.seek.max = Math.round( duration() );

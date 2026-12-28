@@ -2,6 +2,13 @@
   "name": "earmark-store-e2e",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node run.mjs" },
-  "dependencies": { "playwright-core": "1.63.0" }
+  "scripts": {
+    "test": "node run.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "1.63.0"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1"
+  }
 }

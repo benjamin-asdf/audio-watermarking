@@ -194,7 +194,7 @@ class Catalogue {
 					return $html;
 				}
 				$name  = esc_html( html_entity_decode( $term->name, ENT_QUOTES, 'UTF-8' ) );
-				$html .= '<li>' . ( $base ? '<a rel="nofollow" data-earmark-filter href="' . esc_url( self::url( $base, array( $category => array( $term->slug ) ) ) ) . '">' . $name . '</a>' : $name ) . '</li>';
+				$html .= '<li>' . ( $base ? '<a rel="nofollow" data-earmark-filter href="' . esc_url( self::url( $base, array( $category => array( $term->slug ) ) ) ) . '">' . $name . '</a>' : $name ) . '</li> ';
 			}
 		}
 		return $html;
@@ -575,7 +575,17 @@ class Catalogue {
 			}
 		}
 		if ( $params['bpm_min'] || $params['bpm_max'] ) {
-			$items[] = array( trim( ( $params['bpm_min'] ? $params['bpm_min'] : '' ) . '–' . ( $params['bpm_max'] ? $params['bpm_max'] : '' ) ) . ' BPM', array( 'bpm_min' => 0, 'bpm_max' => 0 ) + $first ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
+			if ( ! $params['bpm_max'] ) {
+				/* translators: %d: number */
+				$name = sprintf( __( 'from %d BPM', 'earmark-store' ), $params['bpm_min'] );
+			} elseif ( ! $params['bpm_min'] ) {
+				/* translators: %d: number */
+				$name = sprintf( __( 'up to %d BPM', 'earmark-store' ), $params['bpm_max'] );
+			} else {
+				/* translators: 1: number, 2: larger number */
+				$name = sprintf( __( '%1$d to %2$d BPM', 'earmark-store' ), $params['bpm_min'], $params['bpm_max'] );
+			}
+			$items[] = array( $name, array( 'bpm_min' => 0, 'bpm_max' => 0 ) + $first ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
 		}
 		if ( $params['key'] ) {
 			$items[] = array( Tags::key_label( $params['key'] ), array( 'key' => '' ) + $first );
