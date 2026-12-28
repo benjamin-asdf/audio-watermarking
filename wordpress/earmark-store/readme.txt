@@ -14,7 +14,7 @@ Sell your music with a licence. Upload a track, choose licences and prices, and 
 
 Earmark Store turns WooCommerce into a small music store for producers.
 
-* Upload the original of a track in the product editor. Large files work even if your host limits uploads.
+* Upload the original of a track in the product editor: WAV, FLAC, AIFF or MP3, up to 300 MB and about 15 minutes per track. Large files work even if your host limits uploads.
 * Choose licences and prices: ready-made ones or your own. Each licence becomes a variation of the product.
 * Every file is marked with an inaudible ID by the service earmark, so that a track found somewhere can be traced back to you and its licence.
 * A player with waveform and playlist, as a block or with the shortcode `[earmark_player]`. Visitors only ever hear the marked preview.
@@ -30,7 +30,7 @@ Switch on what you need under Earmark > Modules. Switching off hides a module an
 * Albums and playlists: pages with a cover, a description, tracks in your order and "Play all". Buyers still license single tracks.
 * Tags and search: genre, mood, instrument, keywords, BPM and key; visitors search and filter, also without JavaScript.
 * Tag suggestions (AI): earmark listens to a track and suggests tags, BPM and key. Nothing is public until you confirm it.
-* Purchase IDs: every buyer gets a personal copy with its own ID.
+* Purchase IDs: every buyer gets a personal copy with its own ID. Buyers of a free licence (price 0) always get the shared file.
 
 The ready-made licences are drafts and have not been checked by a lawyer. This is shown to you and to buyers.
 
@@ -56,7 +56,7 @@ The plugin needs an account at [earmark](https://benjamin-schwerdtner.de/earmark
 1. Install and activate WooCommerce, then this plugin.
 2. Sign in on the earmark website and create an API key for a store.
 3. Go to Earmark > Setup, paste the key, choose your usual licences and prices, and save.
-4. Go to Earmark > Add track, choose the audio file, and publish. The track can be bought as soon as it is marked, usually after a few minutes.
+4. Go to Earmark > Add track, choose the audio file (up to 300 MB and about 15 minutes per track), and publish. The track can be bought as soon as it is marked, usually after a few minutes.
 5. Go to Earmark > Look, choose a look and create your music page.
 
 = For administrators: wp-config.php =
@@ -78,6 +78,18 @@ Settings and the API key are removed. Your originals, the buyers' files and the 
 
 The copy is made in the background and retried for several hours. The order shows the state and a "Try again now" button. You get an email if it finally fails. Background work depends on WP-Cron: on a site with very few visitors, set up a real cron job.
 
+= Marking or a personal copy fails with "Your web host ended the transfer". What now? =
+
+Your host stops requests that take long, and sending a large file to earmark can take several minutes. After seven tries the plugin gives up and tells you. Ask your host to allow background requests of 15 minutes, or to run WP-Cron from the command line. A smaller file, such as FLAC instead of WAV, helps too.
+
+= When does a buyer get the download? =
+
+As soon as the money is there. Payment services report that by themselves. With bank transfer, cheque and cash on delivery nobody tells the shop, so the order waits, and buyer and order page say so: set it to "Completed" when you have the money. Free orders are delivered at once.
+
+= What if a payment is taken back, or I cancel an order that was paid? =
+
+When a paid order becomes "Cancelled" or "Failed", its downloads are closed, purchase IDs are revoked and an exclusive licence is free again, as with a refund; the order gets a note. If the order is paid again later, or you set it to "Completed", the buyer gets the track again under the old links, with a new purchase ID. If the track has been sold exclusively to somebody else in the meantime, nothing is delivered and you are asked to refund it.
+
 = Somebody paid after the track had been sold exclusively. =
 
 This can happen with slow payment methods such as bank transfer: the first paid order wins. Nothing is delivered for the later one, the order gets a note, and you get an email asking you to refund it.
@@ -92,7 +104,7 @@ Yes. Add the templates `single-earmark_album` and `archive-earmark_album` to you
 
 = Can I undo a refund? =
 
-No. A revoked purchase stays revoked. The buyer has to order again.
+No. A refunded purchase stays revoked, whatever happens to the order. The buyer has to order again.
 
 == Screenshots ==
 
@@ -109,7 +121,8 @@ No. A revoked purchase stays revoked. The buyer has to order again.
 * Modules: albums and playlists, tags and search, tag suggestions, purchase IDs.
 * The product page shows licence cards instead of a dropdown.
 * One player per page with a queue.
-* The public record of a track lists all licences it is offered under.
+* The public record of a track lists all licences it is offered under, and none after an exclusive sale.
+* Tracks are delivered only when the money has arrived; an order that is cancelled or fails after the payment ends its sales.
 * Shows your earmark plan; tracks wait instead of failing when it is used up.
 
 = 0.1.0 =
