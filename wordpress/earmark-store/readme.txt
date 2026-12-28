@@ -4,7 +4,7 @@ Tags: music, licensing, audio player, woocommerce, watermark
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.1.0
+Stable tag: 0.2.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -19,15 +19,26 @@ Earmark Store turns WooCommerce into a small music store for producers.
 * Every file is marked with an inaudible ID by the service earmark, so that a track found somewhere can be traced back to you and its licence.
 * A player with waveform and playlist, as a block or with the shortcode `[earmark_player]`. Visitors only ever hear the marked preview.
 * After payment the buyer gets the marked file and the text of exactly the licence version they bought.
-* Optional: personal copies. Every buyer gets a file with its own ID.
 * Exclusive licences are sold once. Afterwards the track leaves the store; earlier sales stay valid.
 * Refunds close the download and, with personal copies, revoke the purchase ID.
+* A music page for all your tracks, made with one click, in three looks: Catalogue (dark), Beat store (light), Artist. Colours, font and corners can be changed, with a preview.
+
+= Modules =
+
+Switch on what you need under Earmark > Modules. Switching off hides a module and deletes nothing.
+
+* Albums and playlists: pages with a cover, a description, tracks in your order and "Play all". Buyers still license single tracks.
+* Tags and search: genre, mood, instrument, keywords, BPM and key; visitors search and filter, also without JavaScript.
+* Tag suggestions (AI): earmark listens to a track and suggests tags, BPM and key. Nothing is public until you confirm it.
+* Purchase IDs: every buyer gets a personal copy with its own ID.
 
 The ready-made licences are drafts and have not been checked by a lawyer. This is shown to you and to buyers.
 
 = Shortcode =
 
-`[earmark_player ids="12,15" category="lofi" limit="10" buy="no"]`, all optional. Without `ids` it shows your newest tracks.
+`[earmark_player ids="12,15" album="7" category="lofi" limit="10" buy="no" look="beats"]`, all optional. Without `ids` or `album` it shows your newest tracks.
+
+`[earmark_catalogue look="catalogue" per_page="25"]` shows everything, with albums, search and filters if they are switched on. Looks: catalogue, beats, artist.
 
 = External service =
 
@@ -36,7 +47,9 @@ The plugin needs an account at [earmark](https://benjamin-schwerdtner.de/earmark
 * when you add a track: the original audio file, artist, title, the address of the product page, licence, and ISRC and contact if you entered them. Artist, title, link, licence, ISRC and contact become a public record. The audio is deleted there as soon as it has been marked; results are deleted once your shop has fetched them, after 24 hours at the latest.
 * when you change these details: the new details.
 * for each sale, only if personal copies are switched on: the original audio file, the licence and a random buyer number. Never the buyer's name, email address or order. A refund sends the request to revoke that purchase.
-* to load the list and texts of licences: nothing but the request itself.
+* only if tag suggestions are switched on: the original audio file once more. It is deleted there right after the analysis.
+* to show how much of your plan is used: nothing but the request with your API key.
+* to load the list of licences, their texts and the vocabulary for tags: nothing but the request itself.
 
 == Installation ==
 
@@ -44,7 +57,7 @@ The plugin needs an account at [earmark](https://benjamin-schwerdtner.de/earmark
 2. Sign in on the earmark website and create an API key for a store.
 3. Go to Earmark > Setup, paste the key, choose your usual licences and prices, and save.
 4. Go to Earmark > Add track, choose the audio file, and publish. The track can be bought as soon as it is marked, usually after a few minutes.
-5. Add the block "Earmark player" to a page.
+5. Go to Earmark > Look, choose a look and create your music page.
 
 = For administrators: wp-config.php =
 
@@ -59,7 +72,7 @@ In a private folder next to your WordPress folder or, if your host does not allo
 
 = What happens when I delete the plugin? =
 
-Settings and the API key are removed. Your originals, the buyers' files and the sales data stay on the server and are found again after a new installation, unless you tick "If I delete this plugin, also delete all original audio, buyers' files and sales data" on the setup page first.
+Settings and the API key are removed. Your originals, the buyers' files and the sales data stay on the server and are found again after a new installation, unless you tick "If I delete this plugin, also delete all original audio, buyers' files, sales data, albums and tags" on the setup page first.
 
 = A buyer waits for a personal copy. What can I do? =
 
@@ -69,6 +82,14 @@ The copy is made in the background and retried for several hours. The order show
 
 This can happen with slow payment methods such as bank transfer: the first paid order wins. Nothing is delivered for the later one, the order gets a note, and you get an email asking you to refund it.
 
+= What happens when my earmark plan is used up? =
+
+Tracks that are for sale stay for sale. A new track is saved with its audio, licences and prices and waits; it is marked as soon as your plan has room. If your plan has no purchase IDs, buyers get the track's marked file instead of a personal copy.
+
+= Can my theme change the album pages? =
+
+Yes. Add the templates `single-earmark_album` and `archive-earmark_album` to your theme and use the block or shortcode "Earmark player" there. Without them the plugin shows its own page between your theme's header and footer.
+
 = Can I undo a refund? =
 
 No. A revoked purchase stays revoked. The buyer has to order again.
@@ -77,9 +98,19 @@ No. A revoked purchase stays revoked. The buyer has to order again.
 
 1. Setup page
 2. Adding a track
-3. Playlist with licences
+3. Music page, look Catalogue
+4. Album page
+5. Modules
 
 == Changelog ==
+
+= 0.2.0 =
+* Music page and three looks.
+* Modules: albums and playlists, tags and search, tag suggestions, purchase IDs.
+* The product page shows licence cards instead of a dropdown.
+* One player per page with a queue.
+* The public record of a track lists all licences it is offered under.
+* Shows your earmark plan; tracks wait instead of failing when it is used up.
 
 = 0.1.0 =
 * First version.

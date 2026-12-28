@@ -134,7 +134,12 @@
 			}
 		} );
 	}
-	window.addEventListener( 'popstate', function () {
+	window.history.replaceState( Object.assign( {}, window.history.state, { earmark: true } ), '' );
+	window.addEventListener( 'popstate', function ( event ) {
+		if ( ! event.state || ! event.state.earmark ) {
+			return; // Not one of ours, e.g. a jump to an anchor.
+		}
+		event.stopImmediatePropagation(); // WordPress' own router would load the whole page again.
 		var search = document.getElementById( 'earmark-q' );
 		if ( search ) {
 			search.value = new URL( window.location.href ).searchParams.get( 'em_q' ) || '';

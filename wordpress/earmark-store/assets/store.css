@@ -58,7 +58,8 @@
 :is(#em, .earmark-store) .earmark-artist { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :is(#em, .earmark-store) .earmark-title a:hover { text-decoration: underline; }
 :is(#em, .earmark-store) .earmark-artist { color: var(--earmark-muted); font-size: 14px; line-height: 1.4; }
-:is(#em, .earmark-store) .earmark-tags { grid-area: tags; display: none; overflow: hidden; max-height: 42px; color: var(--earmark-muted); font-size: 14px; line-height: 21px; }
+:is(#em, .earmark-store) .earmark-tags { grid-area: tags; display: none; overflow: hidden; max-height: 48px; color: var(--earmark-muted); font-size: 14px; line-height: 24px; }
+:is(#em, .earmark-store) .earmark-tags a { display: inline-block; min-width: 24px; }
 :is(#em, .earmark-store) .earmark-tags li { display: inline-block; white-space: nowrap; }
 :is(#em, .earmark-store) .earmark-tags li:not(:last-child)::after { content: "·"; margin-inline-start: .35em; }
 :is(#em, .earmark-store) .earmark-tags a:hover { color: var(--earmark-text); text-decoration: underline; }
@@ -158,7 +159,7 @@
 :is(#em, .earmark-store) .earmark-chosen { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 :is(#em, .earmark-store) :is(.earmark-chosen a, .earmark-chosen a:visited) { display: block; padding: 5px 12px; border: 1px solid var(--earmark-edge); border-radius: 99px; font-size: 14px; }
 :is(#em, .earmark-store) .earmark-chosen a:hover { border-color: var(--earmark-text); }
-:is(#em, .earmark-store) .earmark-chosen .earmark-clear { border-color: transparent; text-decoration: underline; text-underline-offset: 3px; }
+:is(#em, .earmark-store) .earmark-chosen a.earmark-clear { border-color: transparent; text-decoration: underline; text-underline-offset: 3px; }
 :is(#em, .earmark-store) .earmark-nothing { padding: 40px 20px; border-radius: var(--earmark-radius); background: var(--earmark-surface); text-align: center; }
 :is(#em, .earmark-store) .earmark-pages { margin-top: 24px; }
 :is(#em, .earmark-store) .earmark-pages ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }

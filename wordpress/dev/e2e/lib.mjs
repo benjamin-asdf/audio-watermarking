@@ -32,7 +32,9 @@ export function wp(...args) {
 export const php = (code) => wp('eval', code);
 export const phpJson = (code) => JSON.parse(php(`echo wp_json_encode(${code});`));
 
-export const mock = async (path, body) => (await fetch(api + '/_mock/' + path, body === undefined ? {}
+// The WP-CLI calls block this process, and servers close idle connections meanwhile: try once more.
+export const request = (url, options) => fetch(url, options).catch(() => fetch(url, options));
+export const mock = async (path, body) => (await request(api + '/_mock/' + path, body === undefined ? {}
   : {method: 'POST', body: JSON.stringify(body)})).json();
 
 export async function until(what, seconds, probe) {
