@@ -35,7 +35,7 @@ class Catalogue {
 	 */
 	public static function hooks() {
 		add_action( 'init', array( __CLASS__, 'register' ), 11 );
-		add_action( 'template_redirect', array( __CLASS__, 'maybe_partial' ), 5 );
+		add_action( 'template_redirect', array( __CLASS__, 'maybe_partial' ), 99 ); // After plugins that protect pages.
 		add_filter( 'template_include', array( __CLASS__, 'template' ), 90 );
 		add_filter( 'wp_robots', array( __CLASS__, 'robots' ) );
 	}
@@ -678,10 +678,14 @@ class Catalogue {
 		if ( ! isset( $_GET['em_part'] ) || ! is_singular() ) {
 			return;
 		}
+		$album = Modules::is_on( 'albums' ) && is_singular( Albums::TYPE );
+		if ( ! $album && ! self::is_in( (string) get_post_field( 'post_content', get_queried_object_id() ) ) ) {
+			return;
+		}
 		header( 'Content-Type: text/html; charset=utf-8' );
 		header( 'X-Robots-Tag: noindex' );
-		if ( Modules::is_on( 'albums' ) && is_singular( Albums::TYPE ) ) {
-			echo Albums::page_html( get_queried_object_id() ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped there.
+		if ( $album ) {
+			echo post_password_required( get_queried_object_id() ) ? '' : Albums::page_html( get_queried_object_id() ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped there.
 			exit;
 		}
 		while ( have_posts() ) {
@@ -689,6 +693,15 @@ class Catalogue {
 			the_content();
 		}
 		exit;
+	}
+
+	/**
+	 * Whether a text contains the music page's block or shortcode.
+	 *
+	 * @param string $content Content of a post.
+	 */
+	private static function is_in( $content ) {
+		return has_block( 'earmark-store/catalogue', $content ) || has_shortcode( $content, 'earmark_catalogue' );
 	}
 
 	/**
@@ -720,8 +733,7 @@ class Catalogue {
 		}
 		$page = (int) Settings::get( 'music_page' );
 		if ( $page && is_page( $page ) && ! get_page_template_slug( $page ) ) {
-			$content = (string) get_post_field( 'post_content', $page );
-			if ( has_block( 'earmark-store/catalogue', $content ) || has_shortcode( $content, 'earmark_catalogue' ) ) {
+			if ( self::is_in( (string) get_post_field( 'post_content', $page ) ) ) {
 				return $ours;
 			}
 		}

@@ -18,6 +18,7 @@ state() {
   wp eval '$f = get_option( "earmark_store_folder" ); global $wpdb;
     echo "key: ", get_option( "earmark_store_key" ) ? "there" : "gone", ", settings: ", get_option( "earmark_store_settings" ) ? "there" : "gone",
       ", masters: ", $f ? count( glob( "$f/masters/*.php" ) ) : "gone", ", previews: ", count( glob( WP_CONTENT_DIR . "/uploads/earmark-previews/*" ) ),
+      ", albums: ", $wpdb->get_var( "SELECT COUNT(*) FROM $wpdb->posts WHERE post_type = \"earmark_album\"" ), ", tags: ", $wpdb->get_var( "SELECT COUNT(*) FROM $wpdb->term_taxonomy WHERE taxonomy LIKE \"earmark%\"" ),
       ", tables: ", count( $wpdb->get_col( "SHOW TABLES LIKE \"%earmark\\_%\"" ) ), "\n";' --skip-plugins
 }
 one_off 0:0 sh -c 'rmdir /var/www/html/wp-content/plugins/earmark-store'

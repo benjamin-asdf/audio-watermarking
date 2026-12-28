@@ -69,6 +69,9 @@ async function core() {
     ${E}DB::update('tracks', array('record_sha256' => 'old'), array('product_id' => ${many})); update_option('earmark_store_db_version', '1');`);
   await until('the background update of old records', 120, async () => { await tick(); return (await record(many)).licences; });
   check(!(await record(many)).license, 'after an update of the plugin old records are corrected in the background');
+  const personal = phpJson(`(int) $GLOBALS['wpdb']->get_var("SELECT COUNT(*) FROM {$GLOBALS['wpdb']->prefix}earmark_tracks WHERE personal = 'yes'")`);
+  check(phpJson(`${E}Modules::is_on('purchase_ids')`) === personal > 0, 'the update switches purchase IDs on only where a track uses them');
+  php(`${E}Settings::save(array('modules' => array(), 'personal' => true));`);
 
   step('Product page');
   const page = await (await context()).newPage();
