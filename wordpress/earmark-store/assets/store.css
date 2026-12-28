@@ -20,6 +20,7 @@
 :is(#em, .earmark-store) *, :is(#em, .earmark-store) *::before, :is(#em, .earmark-store) *::after { box-sizing: border-box; }
 :is(#em, .earmark-store) [hidden] { display: none; }
 :is(#em, .earmark-store) :is(h1, h2, p, ul, ol, li, figure, fieldset, form) { margin: 0; padding: 0; border: 0; max-width: none; }
+:is(#em, .earmark-store) :is(p, ul, ol, li, a, summary, label, legend) { font-family: inherit; }
 :is(#em, .earmark-store) :is(ul, ol) { list-style: none; }
 :is(#em, .earmark-store) li::marker { content: none; }
 :is(#em, .earmark-store) :is(h1, h2) { color: inherit; font-family: inherit; font-weight: 700; line-height: 1.15; letter-spacing: -.01em; text-transform: none; }

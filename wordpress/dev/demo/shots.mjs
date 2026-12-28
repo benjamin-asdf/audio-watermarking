@@ -14,7 +14,7 @@ for (const look of ['catalogue', 'beats', 'artist'].filter((l) => !only || only.
     for (const [name, url] of Object.entries(urls)) {
       if (look === 'artist' && name === 'filtered') continue;
       await page.goto(url);
-      await page.waitForTimeout(300);
+      await page.waitForTimeout(name === 'product' ? 2000 : 300); // WooCommerce fades its picture in.
       if (name === 'album') { // With the bar and one opened licence choice.
         await page.locator('.earmark-play-all:visible').first().click();
         await page.waitForTimeout(1500);
