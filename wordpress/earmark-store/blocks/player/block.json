@@ -10,10 +10,12 @@
 	"textdomain": "earmark-store",
 	"attributes": {
 		"ids": { "type": "array", "default": [], "items": { "type": "number" } },
+		"album": { "type": "number", "default": 0 },
 		"limit": { "type": "number", "default": 10 },
-		"buy": { "type": "boolean", "default": true }
+		"buy": { "type": "boolean", "default": true },
+		"look": { "type": "string", "default": "" }
 	},
-	"supports": { "html": false, "align": [ "wide" ] },
+	"supports": { "html": false, "align": [ "wide", "full" ] },
 	"editorScript": "earmark-store-block",
 	"editorStyle": "earmark-store"
 }

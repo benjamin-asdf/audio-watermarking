@@ -114,6 +114,9 @@ class Track_Editor {
 				return $text;
 			case 'failed':
 				return $track['error'];
+			case 'limit':
+				/* translators: %s: reason */
+				return sprintf( __( '%s This track is saved with its audio, licences and prices, and is marked as soon as there is room. Tracks that are for sale stay for sale.', 'earmark-store' ), $track['error'] );
 			default:
 				return __( 'Save the product to start marking.', 'earmark-store' );
 		}
@@ -164,7 +167,7 @@ class Track_Editor {
 			<?php if ( $track && $track['master'] ) : ?>
 				<div class="earmark-track-state" data-earmark-track="<?php echo esc_attr( $track['status'] ); ?>">
 					<p><strong><?php echo esc_html( $track['master_name'] ); ?></strong><br><span role="status" class="earmark-status-text earmark-is-<?php echo esc_attr( $track['status'] ); ?>"><?php echo esc_html( self::state( $track ) ); ?></span></p>
-					<p><button type="button" class="button earmark-retry" <?php echo 'failed' === $track['status'] ? '' : 'hidden'; ?>><?php esc_html_e( 'Try again', 'earmark-store' ); ?></button></p>
+					<p><button type="button" class="button earmark-retry" <?php echo in_array( $track['status'], array( 'failed', 'limit' ), true ) ? '' : 'hidden'; ?>><?php esc_html_e( 'Try again', 'earmark-store' ); ?></button></p>
 				</div>
 			<?php endif; ?>
 			<p>
@@ -190,6 +193,7 @@ class Track_Editor {
 					<label for="earmark-isrc"><?php esc_html_e( 'ISRC (optional)', 'earmark-store' ); ?></label>
 					<input type="text" id="earmark-isrc" name="earmark_isrc" maxlength="15" value="<?php echo esc_attr( $track ? $track['isrc'] : '' ); ?>" placeholder="DEABC2600001">
 				</p>
+				<?php if ( Modules::is_on( 'purchase_ids' ) ) : ?>
 				<p class="earmark-field">
 					<label for="earmark-personal"><?php esc_html_e( 'Personal copy for every buyer', 'earmark-store' ); ?></label>
 					<select id="earmark-personal" name="earmark_personal">
@@ -198,6 +202,8 @@ class Track_Editor {
 						<option value="no" <?php selected( $track ? $track['personal'] : '', 'no' ); ?>><?php esc_html_e( 'Off for this track', 'earmark-store' ); ?></option>
 					</select>
 				</p>
+				<?php endif; ?>
+				<?php do_action( 'earmark_store_track_fields', $post->ID ); ?>
 				<?php if ( $track && $track['work_id'] ) : ?>
 					<p class="description">
 						<?php
@@ -232,16 +238,15 @@ class Track_Editor {
 			Admin::flash( __( 'The ISRC was not saved: it has 12 characters, for example DEABC2600001.', 'earmark-store' ), 'warning' );
 			$isrc = '';
 		}
-		$personal = isset( $_POST['earmark_personal'] ) ? sanitize_key( $_POST['earmark_personal'] ) : '';
-		DB::update(
-			'tracks',
-			array(
-				'artist'   => isset( $_POST['earmark_artist'] ) ? mb_substr( sanitize_text_field( wp_unslash( $_POST['earmark_artist'] ) ), 0, 200 ) : '',
-				'isrc'     => $isrc,
-				'personal' => in_array( $personal, array( 'yes', 'no' ), true ) ? $personal : '',
-			),
-			array( 'product_id' => $product_id )
+		$columns = array(
+			'artist' => isset( $_POST['earmark_artist'] ) ? mb_substr( sanitize_text_field( wp_unslash( $_POST['earmark_artist'] ) ), 0, 200 ) : '',
+			'isrc'   => $isrc,
 		);
+		if ( isset( $_POST['earmark_personal'] ) ) { // Only there while the module is on.
+			$personal            = sanitize_key( $_POST['earmark_personal'] );
+			$columns['personal'] = in_array( $personal, array( 'yes', 'no' ), true ) ? $personal : '';
+		}
+		DB::update( 'tracks', $columns, array( 'product_id' => $product_id ) );
 		if ( $upload ) {
 			Track::set_master( $product_id, $upload['master'], $upload['name'] );
 		}
@@ -254,6 +259,7 @@ class Track_Editor {
 		foreach ( $problems as $problem ) {
 			Admin::flash( $problem, 'warning' );
 		}
+		do_action( 'earmark_store_save_track', $product_id );
 
 		$track = Track::get( $product_id );
 		if ( 'new' === $track['status'] && $track['master'] ) {
@@ -456,9 +462,10 @@ class Track_Editor {
 			'marking' => __( 'Being marked', 'earmark-store' ),
 			'ready'   => __( 'Ready', 'earmark-store' ),
 			'failed'  => __( 'Problem', 'earmark-store' ),
+			'limit'   => __( 'Waiting for your plan', 'earmark-store' ),
 		);
 		$sold   = Exclusive::is_sold( $product_id );
-		$class  = $sold || 'ready' === $track['status'] ? 'earmark-good' : ( 'failed' === $track['status'] ? 'earmark-bad' : '' );
+		$class  = $sold || 'ready' === $track['status'] ? 'earmark-good' : ( in_array( $track['status'], array( 'failed', 'limit' ), true ) ? 'earmark-bad' : '' );
 		echo '<span class="earmark-badge ' . esc_attr( $class ) . '">' . esc_html( $sold ? __( 'Sold exclusively', 'earmark-store' ) : $labels[ $track['status'] ] ) . '</span>';
 	}
 }

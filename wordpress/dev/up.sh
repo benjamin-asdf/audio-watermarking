@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-## Starts the test shop on http://localhost:8105 (WordPress, WooCommerce, mock API on :8106).
+## Starts the test shop on http://localhost:8105 (WordPress, WooCommerce, mock API on :8112).
 ## Generated passwords and keys go to $EARMARK_WP_STATE (default ~/.cache/earmark-wp), mode 700.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -28,6 +28,7 @@ wait_for() { ## seconds, what, command…
 }
 wait_for 120 "WordPress files" docker exec earmark-wp-cli test -f /var/www/html/wp-config.php
 wait_for 120 "the database" docker exec earmark-wp-db healthcheck.sh --connect --innodb_initialized
+[ -n "${COMPOSE_FILE:-}" ] || wait_for 60 "the mock API" curl -sf http://localhost:8112/api/tags
 
 if ! ./wp.sh core is-installed 2>/dev/null; then
   ## The password comes from stdin; WP-CLI echoes it, so the output is dropped.

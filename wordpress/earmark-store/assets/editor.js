@@ -151,7 +151,7 @@
 		var show = function ( data ) {
 			label.textContent = data.text;
 			label.className = 'earmark-status-text earmark-is-' + data.status;
-			retry.hidden = 'failed' !== data.status;
+			retry.hidden = 'failed' !== data.status && 'limit' !== data.status;
 			if ( 'marking' === data.status ) {
 				window.setTimeout( poll, 5000 );
 			}

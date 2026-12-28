@@ -21,6 +21,13 @@ class Api_Exception extends \Exception {
 	public $permanent;
 
 	/**
+	 * Which limit of the plan was hit (HTTP 402): works, purchase-ids or ''.
+	 *
+	 * @var string
+	 */
+	public $limit = '';
+
+	/**
 	 * Constructor.
 	 *
 	 * @param string $message   For the producer.
@@ -219,6 +226,17 @@ class Api {
 			$message = __( 'earmark does not accept the API key. Create a new one on the earmark website and paste it on the setup page.', 'earmark-store' );
 		} elseif ( 403 === $status ) {
 			$message = __( 'This API key may only read. Create a key for a store on the earmark website.', 'earmark-store' );
+		} elseif ( 402 === $status ) {
+			$limit   = isset( $data['limit'] ) && is_string( $data['limit'] ) ? $data['limit'] : '';
+			$message = 'purchase-ids' === $limit
+				? __( 'Your earmark plan does not include purchase IDs.', 'earmark-store' )
+				: ( 'works' === $limit
+					? __( 'All marked tracks of your earmark plan are used.', 'earmark-store' )
+					/* translators: %s: error message from the service */
+					: sprintf( __( 'Your earmark plan does not allow this: %s', 'earmark-store' ), $detail ) );
+			$error        = new Api_Exception( esc_html( $message ), 402, true );
+			$error->limit = $limit;
+			throw $error;
 		} elseif ( 503 === $status || 429 === $status ) {
 			$message = __( 'earmark is busy at the moment.', 'earmark-store' );
 		} elseif ( 413 === $status ) {

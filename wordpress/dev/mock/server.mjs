@@ -9,6 +9,8 @@
 //   POST   /_mock/expire           drops all jobs, as the server does after 24 h
 //   POST   /_mock/first-versions   back to version 1 of every licence
 //   POST   /_mock/new-version      {"id"}: publishes the next version of a licence
+//   POST   /_mock/plan             {"enforced", "limit", "purchase-ids"}: what the account may do
+//   POST   /_mock/analysis         {"title": Analysis, …}: results by track title, else made up from the ID
 import {createServer} from 'node:http';
 import {createHash, randomUUID, randomInt} from 'node:crypto';
 import {execFile} from 'node:child_process';
@@ -20,12 +22,28 @@ import {join} from 'node:path';
 const run = promisify(execFile);
 const storeKey = readFileSync('/run/keys/store', 'utf8').trim();
 const readKey = readFileSync('/run/keys/read', 'utf8').trim();
-const base = process.env.MOCK_PUBLIC_URL || 'http://mock:8106';
+const base = process.env.MOCK_PUBLIC_URL || 'http://mock:8112';
 const MAX_UPLOAD = 300 * 1024 * 1024;
 
 const works = new Map(), purchases = new Map(), jobs = new Map();
 const requests = [];
 let rules = [], queueMs = 300;
+const freePlan = {plan: 'free', enforced: false, limit: 10, 'purchase-ids': true};
+let plan = {...freePlan}, analyses = {};
+const vocabulary = {
+  genre: ['ambient', 'cinematic', 'electronic', 'folk', 'hip hop', 'house', 'jazz', 'lofi', 'orchestral', 'rock', 'synthwave', 'trap'],
+  mood: ['calm', 'dark', 'dreamy', 'energetic', 'happy', 'hopeful', 'melancholic', 'mysterious', 'tense', 'uplifting'],
+  instrument: ['acoustic guitar', 'bass', 'cello', 'choir', 'drum machine', 'drums', 'electric guitar', 'piano', 'strings', 'synthesizer', 'violin'],
+};
+const usedWorks = () => [...works.values()].filter((w) => w.status === 'final').length;
+const overPlan = () => plan.enforced && plan.limit !== null && usedWorks() >= plan.limit;
+function madeUpAnalysis(work) {
+  const n = parseInt(sha256(work.id).slice(0, 8), 16), keys = ['D minor', 'A minor', 'C major', 'F# minor', 'Bb major', 'G major'];
+  const pick = (list, i) => list[(n >>> i) % list.length];
+  return {bpm: 70 + (n % 90), key: keys[n % keys.length],
+          tags: Object.entries(vocabulary).flatMap(([category, list]) => [...new Set([pick(list, 3), pick(list, 7)])]
+            .map((tag, i) => ({category, tag, score: i ? 0.42 : 0.81})))};
+}
 
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
 const newId = () => String(randomInt(1, 2 ** 47)) + String(randomInt(1000, 9999)); // above 2^53, as string
@@ -67,7 +85,8 @@ async function jsonBody(req) {
 }
 const scopeOf = (req) => ({[`Bearer ${storeKey}`]: 'store', [`Bearer ${readKey}`]: 'read'})[req.headers.authorization];
 
-const jobView = ({id, status, error, files, duration, peaks}) => ({id, status, error, files, duration, peaks});
+const jobView = ({id, status, error, files, duration, peaks, analysis}) =>
+  ({id, status, error, files, duration, peaks, ...(analysis ? {analysis} : {})});
 const licenceVersion = (l) => l && licences.get(l.id)?.[l.version - 1]?.view;
 
 async function peaksOf(file) {
@@ -86,6 +105,12 @@ async function processJob(job) {
   await new Promise((r) => setTimeout(r, queueMs));
   if (!jobs.has(job.id)) return;
   job.status = 'running';
+  if (job.analyse) {
+    const work = works.get(job.workId);
+    job.analysis = work.analysis = analyses[work.record.title] || madeUpAnalysis(work);
+    job.status = 'done';
+    return rmSync(job.input, {force: true});
+  }
   try {
     const tag = ['-metadata', `comment=earmark:${job.markId}`];
     job.paths.marked = join(job.dir, `marked.${job.format}`);
@@ -110,7 +135,7 @@ async function processJob(job) {
 async function submit(req, res, url, markId, extra) {
   // At most 5 jobs per account, finished ones included until they are deleted; one open job per ID.
   const open = [...jobs.values()].filter((j) => j.status !== 'failed');
-  const refusal = open.some((j) => j.markId === markId) ? [409, 'a job for this ID is open']
+  const refusal = open.some((j) => j.markId === markId && !!j.analyse === !!extra.analyse) ? [409, 'a job for this ID is open']
     : open.length >= 5 ? [429, 'too many open jobs'] : null;
   if (refusal) { req.resume(); return err(res, ...refusal); }
   const entry = requests.at(-1);
@@ -146,6 +171,9 @@ async function handle(req, res) {
     return send(res, 201, addLicence(l.id, l.name, l.kind, l.fields, text(`Version ${l.version + 1}.`)));
   }
 
+  if (is('POST', /^\/_mock\/plan$/)) { plan = {...freePlan, ...(await jsonBody(req))}; return send(res, 200, {}); }
+  if (is('POST', /^\/_mock\/analysis$/)) { analyses = await jsonBody(req); return send(res, 200, {}); }
+
   // Headers without the key, so that tests can check that no buyer data is sent.
   const {authorization, ...headers} = req.headers;
   const entry = {method, path, query: url.search, headers};
@@ -166,6 +194,8 @@ async function handle(req, res) {
     return m[3] ? send(res, 200, l.bytes, {'Content-Disposition': 'attachment; filename="licence"'}) : send(res, 200, l.view);
   }
 
+  if (is('GET', /^\/api\/tags$/)) return send(res, 200, {tags: vocabulary});
+
   const scope = scopeOf(req);
   if (!scope) { req.resume(); return err(res, 401, 'login required'); }
   if (scope === 'read' && method !== 'GET') { req.resume(); return err(res, 403, 'this key may only read'); }
@@ -173,13 +203,28 @@ async function handle(req, res) {
   if (is('GET', /^\/api\/me\/licences$/)) {
     return send(res, 200, {licences: [...licences.values()].map((v) => v.at(-1).view).filter((l) => l.kind === 'custom')});
   }
+  if (is('GET', /^\/api\/me\/plan$/)) {
+    return send(res, 200, {plan: plan.plan, enforced: plan.enforced, works: {used: usedWorks(), limit: plan.limit}, 'purchase-ids': plan['purchase-ids']});
+  }
+  if ((m = is('GET', /^\/api\/works\/(\d+)\/analysis$/))) {
+    const a = works.get(m[1])?.analysis;
+    return a ? send(res, 200, a) : err(res, 404, 'no analysis');
+  }
+  if ((m = is('POST', /^\/api\/works\/(\d+)\/analysis$/))) {
+    if (!works.has(m[1])) { req.resume(); return err(res, 404, 'not found'); }
+    return submit(req, res, url, m[1], {workId: m[1], analyse: true});
+  }
   if (is('POST', /^\/api\/works$/) || (m = is('PUT', /^\/api\/works\/(\d+)$/))) {
     const record = await jsonBody(req);
     entry.body = record;
-    const known = ['artist', 'title', 'isrc', 'links', 'contact', 'license', 'licence'];
+    const known = ['artist', 'title', 'isrc', 'links', 'contact', 'license', 'licence', 'licences'];
     if (!record.artist || !record.title || Object.keys(record).some((k) => !known.includes(k)) ||
         (record.licence && Object.keys(record.licence).length !== 2)) return err(res, 400, 'invalid record');
-    if (record.licence && !licenceVersion(record.licence)) return err(res, 422, 'unknown licence');
+    const offered = record.licences ?? (record.licence ? [record.licence] : []);
+    if (record.licence && record.licences) return err(res, 400, 'licence or licences, not both');
+    if (record.licences && (!Array.isArray(record.licences) || record.licences.length < 1 || record.licences.length > 20 ||
+        record.licences.some((l) => Object.keys(l).length !== 2))) return err(res, 400, 'invalid licences');
+    if (offered.some((l) => !licenceVersion(l))) return err(res, 422, 'unknown licence');
     if (m) {
       const w = works.get(m[1]);
       if (!w) return err(res, 404, 'not found');
@@ -193,6 +238,7 @@ async function handle(req, res) {
   if ((m = is('POST', /^\/api\/works\/(\d+)\/jobs$/))) {
     if (!works.has(m[1])) { req.resume(); return err(res, 404, 'not found'); }
     if (works.get(m[1]).status === 'final') { req.resume(); return err(res, 409, 'work is final'); }
+    if (overPlan()) { req.resume(); return send(res, 402, {error: 'the plan allows no more marked tracks', limit: 'works'}); }
     return submit(req, res, url, m[1], {workId: m[1], preview: url.searchParams.get('preview') === 'true'});
   }
   if ((m = is('POST', /^\/api\/purchases\/(\d+)\/jobs$/))) {
@@ -223,6 +269,7 @@ async function handle(req, res) {
     const work = works.get(m[1]), licence = licenceVersion(body.licence), buyer = body['buyer-id'];
     if (!work) return err(res, 404, 'not found');
     if (work.status !== 'final') return err(res, 409, 'work is not final');
+    if (plan.enforced && !plan['purchase-ids']) return send(res, 402, {error: 'the plan has no purchase IDs', limit: 'purchase-ids'});
     if (typeof buyer !== 'string' || !buyer.length || buyer.length > 64 || !licence) return err(res, 400, 'invalid purchase');
     const old = [...purchases.values()].find((p) => p['work-id'] === m[1] && p['buyer-id'] === buyer);
     if (old) {
@@ -251,4 +298,4 @@ createServer((req, res) => {
     console.log('ERROR', req.method, req.url, e.message);
     if (!res.headersSent) err(res, 500, 'internal error'); else res.destroy();
   });
-}).listen(8106);
+}).listen(8112);

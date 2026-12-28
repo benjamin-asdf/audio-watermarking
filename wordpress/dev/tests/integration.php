@@ -4,7 +4,7 @@
  * Run with ./integration.sh (needs a set up shop, i.e. after the browser test).
  */
 
-use Earmark_Store\{Api, DB, Exclusive, Licences, Sale_Marking, Sales, Storage, Track, Track_Marking};
+use Earmark_Store\{Api, DB, Exclusive, Licences, Modules, Sale_Marking, Sales, Storage, Track, Track_Marking};
 
 $failed = 0;
 $check  = static function ( $ok, $what ) use ( &$failed ) {
@@ -48,6 +48,9 @@ $sale   = static function ( $order ) {
 };
 
 echo "Limits and expiry at earmark\n";
+Modules::set( 'purchase_ids', true );
+Modules::set( 'ai', false ); // Its jobs have their own test and would count here.
+$mock( 'plan', array() );
 $mock( 'rules', array( 'rules' => array() ) );
 $mock( 'slow', array( 'ms' => 0 ) );
 $mock( 'expire', array() );

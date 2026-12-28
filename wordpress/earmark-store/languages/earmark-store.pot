@@ -8,8 +8,8 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-28T10:16:50+00:00\n"
-"Project-Id-Version: Earmark Store 0.1.0\n"
+"POT-Creation-Date: 2026-12-28T15:04:44+00:00\n"
+"Project-Id-Version: Earmark Store 0.2.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/earmark-store\n"
 "X-Domain: earmark-store\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -40,12 +40,12 @@ msgid "https://benjamin-schwerdtner.de/"
 msgstr ""
 
 #: includes/class-admin.php:35
-#: includes/class-track-editor.php:439
+#: includes/class-track-editor.php:445
 msgid "Earmark"
 msgstr ""
 
 #: includes/class-admin.php:36
-#: includes/class-admin.php:46
+#: includes/class-admin.php:56
 msgid "Setup"
 msgstr ""
 
@@ -53,291 +53,839 @@ msgstr ""
 msgid "Add track"
 msgstr ""
 
+#: includes/class-admin.php:39
+#: includes/class-albums.php:53
+#: includes/class-albums.php:54
+#: includes/class-albums.php:345
+#: includes/class-catalogue.php:397
+#: includes/class-catalogue.php:442
+msgid "Albums"
+msgstr ""
+
+#: includes/class-admin.php:43
+#: includes/class-analysis.php:302
+msgid "Tag suggestions"
+msgstr ""
+
+#: includes/class-admin.php:46
+#: includes/class-looks.php:291
+#: includes/class-player.php:93
+msgid "Look"
+msgstr ""
+
+#: includes/class-admin.php:47
+#: includes/class-modules.php:163
+msgid "Modules"
+msgstr ""
+
 #. translators: %d: number of sales
-#: includes/class-admin.php:103
+#: includes/class-admin.php:113
 #, php-format
 msgid "%d sale needs your attention."
 msgid_plural "%d sales need your attention."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-admin.php:104
+#: includes/class-admin.php:114
 msgid "Show"
 msgstr ""
 
-#: includes/class-admin.php:114
+#: includes/class-admin.php:124
 msgid "Music files sold here carry an inaudible ID. If personal copies are switched on, each purchase gets its own ID, created with the service earmark. earmark receives a random buyer number, the track and the licence, but no name, email address or other data about you. Only this shop can connect the number with your order."
 msgstr ""
 
-#: includes/class-admin.php:133
+#: includes/class-admin.php:143
 msgid "Earmark: sell your music"
 msgstr ""
 
-#: includes/class-admin.php:140
+#: includes/class-admin.php:156
 msgid "1. Connect to earmark"
 msgstr ""
 
-#: includes/class-admin.php:141
+#: includes/class-admin.php:157
 msgid "earmark puts an inaudible ID into your tracks and keeps a public record of who made them."
 msgstr ""
 
-#: includes/class-admin.php:142
+#: includes/class-admin.php:158
 msgid "Sign in on the earmark website, create an API key for a store and copy it here."
 msgstr ""
 
-#: includes/class-admin.php:144
+#: includes/class-admin.php:160
 msgid "The key is set in wp-config.php."
 msgstr ""
 
-#: includes/class-admin.php:147
+#: includes/class-admin.php:163
 msgid "Replace the key"
 msgstr ""
 
-#: includes/class-admin.php:147
+#: includes/class-admin.php:163
 msgid "API key"
 msgstr ""
 
 #. translators: %s: last four characters
-#: includes/class-admin.php:154
+#: includes/class-admin.php:170
 #, php-format
 msgid "A key ending in %s is saved. Leave the field empty to keep it."
 msgstr ""
 
-#: includes/class-admin.php:156
+#: includes/class-admin.php:172
 msgid "Remove the key"
 msgstr ""
 
-#: includes/class-admin.php:162
+#: includes/class-admin.php:178
 msgid "Connected"
 msgstr ""
 
-#: includes/class-admin.php:164
+#: includes/class-admin.php:180
 msgid "Not tested yet, or the last test failed"
 msgstr ""
 
-#: includes/class-admin.php:166
+#: includes/class-admin.php:182
 msgid "Save and test connection"
 msgstr ""
 
-#: includes/class-admin.php:171
+#: includes/class-admin.php:187
 msgid "2. About you"
 msgstr ""
 
-#: includes/class-admin.php:173
+#: includes/class-admin.php:189
 msgid "Artist name"
 msgstr ""
 
-#: includes/class-admin.php:175
+#: includes/class-admin.php:191
 msgid "Can be changed for single tracks."
 msgstr ""
 
-#: includes/class-admin.php:178
+#: includes/class-admin.php:194
 msgid "Public contact (optional)"
 msgstr ""
 
-#: includes/class-admin.php:180
+#: includes/class-admin.php:196
 msgid "Shown to anyone who looks up one of your tracks at earmark, e.g. an email address or a website."
 msgstr ""
 
-#: includes/class-admin.php:185
+#: includes/class-admin.php:201
 msgid "3. Licences and prices"
 msgstr ""
 
-#: includes/class-admin.php:186
+#: includes/class-admin.php:202
 msgid "These are suggested when you add a track. You can change them for every track. Existing tracks stay as they are."
 msgstr ""
 
-#: includes/class-admin.php:190
+#: includes/class-admin.php:206
 msgid "You can add your own licences on the earmark website. They appear here after “Save”."
 msgstr ""
 
-#: includes/class-admin.php:194
+#: includes/class-admin.php:210
 msgid "4. What buyers get"
 msgstr ""
 
-#: includes/class-admin.php:196
+#: includes/class-admin.php:212
 msgid "File format"
 msgstr ""
 
-#: includes/class-admin.php:198
+#: includes/class-admin.php:214
 msgid "WAV (opens everywhere, large)"
 msgstr ""
 
-#: includes/class-admin.php:199
+#: includes/class-admin.php:215
 msgid "FLAC (same quality, about half the size)"
 msgstr ""
 
-#: includes/class-admin.php:201
+#: includes/class-admin.php:217
 msgid "Applies to files marked from now on."
 msgstr ""
 
-#: includes/class-admin.php:204
+#: includes/class-admin.php:221
 msgid "Give every buyer a personal copy"
 msgstr ""
 
-#: includes/class-admin.php:205
+#: includes/class-admin.php:222
 msgid "Off: all buyers of a track get the same file, right after payment. On: each buyer gets a file with its own ID, so you can tell which copy turned up somewhere. The buyer waits a few minutes for it. earmark never learns who the buyer is."
 msgstr ""
 
-#: includes/class-admin.php:210
+#: includes/class-admin.php:228
 msgid "5. Your original files"
 msgstr ""
 
-#: includes/class-admin.php:212
+#: includes/class-admin.php:230
 msgid "Not safe yet"
 msgstr ""
 
-#: includes/class-admin.php:214
+#: includes/class-admin.php:232
 msgid "Protected"
 msgstr ""
 
-#: includes/class-admin.php:214
+#: includes/class-admin.php:232
 msgid "Originals and buyers’ files cannot be opened from the web. Only the marked preview is public. Remember to include this folder in your backups:"
 msgstr ""
 
-#: includes/class-admin.php:218
-msgid "If I delete this plugin, also delete all original audio, buyers’ files and sales data."
+#: includes/class-admin.php:236
+msgid "If I delete this plugin, also delete all original audio, buyers’ files, sales data, albums and tags."
 msgstr ""
 
-#: includes/class-admin.php:219
+#: includes/class-admin.php:237
 msgid "If this is off, they stay on the server and are found again when you reinstall the plugin."
 msgstr ""
 
-#: includes/class-admin.php:224
+#: includes/class-admin.php:242
+#: includes/class-analysis.php:349
+#: includes/class-looks.php:335
 msgid "Save"
 msgstr ""
 
-#: includes/class-admin.php:225
+#: includes/class-admin.php:243
 msgid "Add a track"
 msgstr ""
 
-#: includes/class-admin.php:229
-msgid "Show the player on a page"
+#: includes/class-admin.php:252
+msgid "Show your music"
+msgstr ""
+
+#: includes/class-admin.php:255
+msgid "Open your music page"
+msgstr ""
+
+#: includes/class-admin.php:257
+msgid "Create your music page"
 msgstr ""
 
 #. translators: %s: shortcode
-#: includes/class-admin.php:234
+#: includes/class-admin.php:264
 #, php-format
-msgid "Add the block “Earmark player” to any page, or use the shortcode %s. It shows your newest tracks as a playlist."
+msgid "To show some tracks on another page, add the block “Earmark player” or use the shortcode %s."
 msgstr ""
 
-#: includes/class-admin.php:253
+#: includes/class-admin.php:283
 msgid "The list of licences could not be loaded from earmark. Please reload this page in a few minutes."
 msgstr ""
 
-#: includes/class-admin.php:256
+#: includes/class-admin.php:286
 #: includes/class-sales.php:588
-#: includes/class-track.php:391
+#: includes/class-track.php:464
 msgid "Licence"
 msgstr ""
 
 #. translators: %s: currency symbol
-#: includes/class-admin.php:258
+#: includes/class-admin.php:288
 #, php-format
 msgid "Price (%s)"
 msgstr ""
 
-#: includes/class-admin.php:267
+#: includes/class-admin.php:297
 msgid "Read the text"
 msgstr ""
 
 #. translators: 1: version on sale, 2: newer version
-#: includes/class-admin.php:270
+#: includes/class-admin.php:300
 #, php-format
 msgid "You sell version %1$d. Use version %2$d for future sales."
 msgstr ""
 
 #. translators: %s: licence name
-#: includes/class-admin.php:273
+#: includes/class-admin.php:303
 #, php-format
 msgid "Price of licence %s"
 msgstr ""
 
-#: includes/class-admin.php:314
+#: includes/class-admin.php:344
 msgid "A licence without a valid price is not offered. Enter 0 to give it away for free."
 msgstr ""
 
-#: includes/class-admin.php:335
+#: includes/class-admin.php:365
 msgid "Needs your attention"
 msgstr ""
 
 #. translators: %s: order number
-#: includes/class-admin.php:343
+#: includes/class-admin.php:373
 #, php-format
 msgid "Order %s"
 msgstr ""
 
-#: includes/class-admin.php:346
-#: includes/class-track-editor.php:167
+#: includes/class-admin.php:376
+#: includes/class-track-editor.php:170
 msgid "Try again"
 msgstr ""
 
-#: includes/class-admin.php:359
+#: includes/class-admin.php:389
+#: includes/class-analysis.php:229
+#: includes/class-analysis.php:399
+#: includes/class-looks.php:208
+#: includes/class-modules.php:117
+#: includes/class-plan.php:98
 #: includes/class-sales.php:679
 msgid "You are not allowed to do this."
 msgstr ""
 
-#: includes/class-admin.php:385
+#: includes/class-admin.php:417
+#: includes/class-analysis.php:404
 msgid "Settings saved."
 msgstr ""
 
-#: includes/class-admin.php:403
+#: includes/class-admin.php:437
 msgid "The connection to earmark works."
 msgstr ""
 
-#: includes/class-api.php:83
+#: includes/class-albums.php:51
+#: includes/class-albums.php:287
+#: includes/class-modules.php:25
+msgid "Albums and playlists"
+msgstr ""
+
+#: includes/class-albums.php:52
+#: includes/class-player.php:112
+msgid "Album or playlist"
+msgstr ""
+
+#: includes/class-albums.php:55
+#: includes/class-albums.php:56
+msgid "Add album or playlist"
+msgstr ""
+
+#: includes/class-albums.php:57
+msgid "Edit album or playlist"
+msgstr ""
+
+#: includes/class-albums.php:58
+msgid "View page"
+msgstr ""
+
+#: includes/class-albums.php:59
+msgid "Search albums"
+msgstr ""
+
+#: includes/class-albums.php:60
+msgid "No albums yet."
+msgstr ""
+
+#: includes/class-albums.php:61
+msgid "No albums in the trash."
+msgstr ""
+
+#: includes/class-albums.php:62
+msgid "Cover"
+msgstr ""
+
+#: includes/class-albums.php:63
+msgid "Choose a cover"
+msgstr ""
+
+#: includes/class-albums.php:64
+msgid "Remove the cover"
+msgstr ""
+
+#: includes/class-albums.php:65
+msgid "Use as cover"
+msgstr ""
+
+#: includes/class-albums.php:66
+msgid "The page is online."
+msgstr ""
+
+#: includes/class-albums.php:67
+msgid "Saved."
+msgstr ""
+
+#: includes/class-albums.php:253
+#: includes/class-albums.php:304
+#, php-format
+msgid "%d track"
+msgid_plural "%d tracks"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-albums.php:271
+msgid "Show all"
+msgstr ""
+
+#. translators: 1: "3 tracks", 2: "12 minutes"
+#: includes/class-albums.php:304
+#, php-format
+msgid "%1$s, %2$s"
+msgstr ""
+
+#: includes/class-albums.php:304
+#, php-format
+msgid "%d minute"
+msgid_plural "%d minutes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-albums.php:304
+msgid "No tracks for sale at the moment."
+msgstr ""
+
+#: includes/class-albums.php:306
+#: includes/class-albums.php:492
+#: includes/class-player.php:297
+msgid "Playlist"
+msgstr ""
+
+#: includes/class-albums.php:306
+#: includes/class-albums.php:492
+msgid "Album"
+msgstr ""
+
+#: includes/class-albums.php:312
+msgid "Every track is licensed on its own: choose a licence next to it."
+msgstr ""
+
+#: includes/class-albums.php:334
+#: includes/class-albums.php:396
+#: includes/class-albums.php:481
+#: includes/class-catalogue.php:401
+#: includes/class-catalogue.php:441
+msgid "Tracks"
+msgstr ""
+
+#: includes/class-albums.php:335
+msgid "More playlists"
+msgstr ""
+
+#: includes/class-albums.php:335
+#: includes/class-catalogue.php:417
+msgid "More albums"
+msgstr ""
+
+#: includes/class-albums.php:345
+#: includes/class-catalogue.php:397
+#: includes/class-catalogue.php:417
+#: includes/class-catalogue.php:443
+msgid "Playlists"
+msgstr ""
+
+#: includes/class-albums.php:350
+msgid "Nothing here yet."
+msgstr ""
+
+#: includes/class-albums.php:351
+#: includes/class-catalogue.php:632
+msgid "Pages"
+msgstr ""
+
+#: includes/class-albums.php:364
+msgid "Title of the album or playlist"
+msgstr ""
+
+#: includes/class-albums.php:388
+msgid "Give it a title, write a few words about it, choose a cover on the right and add tracks below. Then publish."
+msgstr ""
+
+#: includes/class-albums.php:412
+msgid "not for sale yet"
+msgstr ""
+
+#. translators: %s: track
+#: includes/class-albums.php:424
+#, php-format
+msgid "Move %s up"
+msgstr ""
+
+#. translators: %s: track
+#: includes/class-albums.php:426
+#, php-format
+msgid "Move %s down"
+msgstr ""
+
+#. translators: %s: track
+#. translators: %s: tag
+#: includes/class-albums.php:428
+#: includes/class-tags.php:237
+#, php-format
+msgid "Remove %s"
+msgstr ""
+
+#. translators: %s: track
+#: includes/class-albums.php:430
+#, php-format
+msgid "Add %s"
+msgstr ""
+
+#. translators: 1: track, 2: position, 3: number of tracks
+#: includes/class-albums.php:432
+#, php-format
+msgid "%1$s is now track %2$d of %3$d."
+msgstr ""
+
+#. translators: %s: track
+#: includes/class-albums.php:434
+#, php-format
+msgid "%s was removed."
+msgstr ""
+
+#: includes/class-albums.php:435
+msgid "No tracks yet. Add some from the list below."
+msgstr ""
+
+#: includes/class-albums.php:436
+msgid "No other track fits."
+msgstr ""
+
+#: includes/class-albums.php:443
+#: includes/class-albums.php:481
+msgid "Kind"
+msgstr ""
+
+#: includes/class-albums.php:444
+msgid "Album: a release of yours"
+msgstr ""
+
+#: includes/class-albums.php:445
+msgid "Playlist: a selection, for example for a mood"
+msgstr ""
+
+#: includes/class-albums.php:448
+msgid "On it, in this order"
+msgstr ""
+
+#: includes/class-albums.php:449
+msgid "Drag a track to its place, or use the arrows."
+msgstr ""
+
+#: includes/class-albums.php:452
+msgid "Add tracks"
+msgstr ""
+
+#: includes/class-albums.php:453
+msgid "Search your tracks"
+msgstr ""
+
+#: includes/class-analysis.php:108
+#: includes/class-marking.php:230
+#: includes/class-marking.php:315
+#: includes/class-marking.php:481
+#: includes/class-marking.php:666
+msgid "earmark sent an unexpected answer."
+msgstr ""
+
+#: includes/class-analysis.php:159
+msgid "Suggest tags"
+msgstr ""
+
+#: includes/class-analysis.php:161
+msgid "Suggestions can be requested once the track is marked."
+msgstr ""
+
+#: includes/class-analysis.php:163
+msgid "Suggestions for tags, BPM and key appear here a few minutes after the track is marked."
+msgstr ""
+
+#: includes/class-analysis.php:166
+msgid "It is tried again automatically."
+msgstr ""
+
+#: includes/class-analysis.php:166
+msgid "earmark is listening to the track. Reload this page in a few minutes to see the suggestions."
+msgstr ""
+
+#: includes/class-analysis.php:168
+msgid "Click a suggestion to take it over. Only what stands in the fields is saved and shown to visitors."
+msgstr ""
+
+#: includes/class-analysis.php:185
+#: includes/class-analysis.php:202
+msgid "Suggested:"
+msgstr ""
+
+#. translators: %s: tag
+#: includes/class-analysis.php:188
+#, php-format
+msgid "Take over %s"
+msgstr ""
+
+#. translators: %s: number
+#: includes/class-analysis.php:205
+#: includes/class-player.php:414
+#, php-format
+msgid "%s BPM"
+msgstr ""
+
+#. translators: %d: number of tracks
+#: includes/class-analysis.php:244
+#, php-format
+msgid "earmark listens to %d track now. The suggestions appear in a few minutes."
+msgid_plural "earmark listens to %d tracks now. The suggestions appear one after the other."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-analysis.php:246
+msgid "There was no marked track to analyse."
+msgstr ""
+
+#: includes/class-analysis.php:256
+msgid "Suggest tags (Earmark)"
+msgstr ""
+
+#: includes/class-analysis.php:303
+msgid "earmark listened to these tracks. Untick what does not fit, then publish. Moods are the least reliable, so they start unticked."
+msgstr ""
+
+#. translators: %d: number of tracks
+#: includes/class-analysis.php:309
+#, php-format
+msgid "%d track is being analysed"
+msgid_plural "%d tracks are being analysed"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of tracks
+#: includes/class-analysis.php:317
+#, php-format
+msgid "Suggest tags for %d track without tags"
+msgid_plural "Suggest tags for %d tracks without tags"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-analysis.php:329
+msgid "No suggestions are waiting for you."
+msgstr ""
+
+#: includes/class-analysis.php:335
+msgid "Publish for the ticked tracks"
+msgstr ""
+
+#: includes/class-analysis.php:336
+msgid "Discard for the ticked tracks"
+msgstr ""
+
+#. translators: %d: number of tracks
+#: includes/class-analysis.php:341
+#, php-format
+msgid "%d more follow after these."
+msgstr ""
+
+#: includes/class-analysis.php:348
+msgid "Ask for suggestions for every new track"
+msgstr ""
+
+#: includes/class-analysis.php:350
+msgid "The original audio is sent to earmark once more for this and deleted there right after."
+msgstr ""
+
+#: includes/class-analysis.php:373
+msgid "Open"
+msgstr ""
+
+#. translators: %d: number of tracks
+#: includes/class-analysis.php:422
+#, php-format
+msgid "Tags of %d track published."
+msgid_plural "Tags of %d tracks published."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of tracks
+#: includes/class-analysis.php:425
+#, php-format
+msgid "Suggestions for %d track discarded."
+msgid_plural "Suggestions for %d tracks discarded."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: reason
+#: includes/class-analysis.php:545
+#, php-format
+msgid "This file could not be analysed. %s"
+msgstr ""
+
+#: includes/class-api.php:90
 msgid "The original audio file is missing. Please upload it again."
 msgstr ""
 
-#: includes/class-api.php:120
+#: includes/class-api.php:127
 #: includes/class-licences.php:102
 #: includes/class-storage.php:126
-#: includes/class-track-editor.php:349
+#: includes/class-track-editor.php:355
 msgid "The private folder cannot be written to."
 msgstr ""
 
-#: includes/class-api.php:142
+#: includes/class-api.php:149
 msgid "The download from earmark was incomplete."
 msgstr ""
 
-#: includes/class-api.php:159
+#: includes/class-api.php:166
 msgid "Please paste your API key first."
 msgstr ""
 
-#: includes/class-api.php:185
+#: includes/class-api.php:192
 msgid "The earmark address must start with https://."
 msgstr ""
 
-#: includes/class-api.php:188
+#: includes/class-api.php:195
 msgid "The PHP extension cURL is missing. Your web host can switch it on."
 msgstr ""
 
 #. translators: %s: technical error
-#: includes/class-api.php:210
+#: includes/class-api.php:217
 #, php-format
 msgid "earmark could not be reached (%s)."
 msgstr ""
 
-#: includes/class-api.php:219
+#: includes/class-api.php:226
 msgid "earmark does not accept the API key. Create a new one on the earmark website and paste it on the setup page."
 msgstr ""
 
-#: includes/class-api.php:221
+#: includes/class-api.php:228
 msgid "This API key may only read. Create a key for a store on the earmark website."
 msgstr ""
 
-#: includes/class-api.php:223
+#: includes/class-api.php:232
+msgid "Your earmark plan does not include purchase IDs."
+msgstr ""
+
+#: includes/class-api.php:234
+msgid "All marked tracks of your earmark plan are used."
+msgstr ""
+
+#: includes/class-api.php:236
+#, php-format
+msgid "Your earmark plan does not allow this: %s"
+msgstr ""
+
+#: includes/class-api.php:241
 msgid "earmark is busy at the moment."
 msgstr ""
 
-#: includes/class-api.php:225
+#: includes/class-api.php:243
 msgid "The file is larger than 300 MB, the most earmark accepts."
 msgstr ""
 
 #. translators: %s: error message from the service
-#: includes/class-api.php:228
+#: includes/class-api.php:246
 #, php-format
 msgid "earmark reported a problem: %s"
+msgstr ""
+
+#: includes/class-catalogue.php:102
+#: includes/class-catalogue.php:450
+msgid "Music"
+msgstr ""
+
+#: includes/class-catalogue.php:109
+msgid "Your music page is ready."
+msgstr ""
+
+#: includes/class-catalogue.php:381
+msgid "There is no music here yet."
+msgstr ""
+
+#: includes/class-catalogue.php:392
+msgid "Filters"
+msgstr ""
+
+#: includes/class-catalogue.php:419
+msgid "All tracks"
+msgstr ""
+
+#: includes/class-catalogue.php:485
+msgid "Search tracks"
+msgstr ""
+
+#: includes/class-catalogue.php:487
+msgid "Title, mood, instrument …"
+msgstr ""
+
+#: includes/class-catalogue.php:488
+msgid "Search"
+msgstr ""
+
+#: includes/class-catalogue.php:509
+msgid "chosen, remove"
+msgstr ""
+
+#: includes/class-catalogue.php:543
+msgid "More"
+msgstr ""
+
+#: includes/class-catalogue.php:545
+#: includes/class-catalogue.php:624
+#: includes/class-tags.php:252
+msgid "BPM"
+msgstr ""
+
+#: includes/class-catalogue.php:546
+msgid "from"
+msgstr ""
+
+#: includes/class-catalogue.php:546
+msgid "to"
+msgstr ""
+
+#: includes/class-catalogue.php:549
+#: includes/class-tags.php:256
+msgid "Key"
+msgstr ""
+
+#: includes/class-catalogue.php:549
+msgid "Any"
+msgstr ""
+
+#: includes/class-catalogue.php:555
+msgid "Apply"
+msgstr ""
+
+#. translators: %d: number
+#: includes/class-catalogue.php:580
+#, php-format
+msgid "from %d BPM"
+msgstr ""
+
+#. translators: %d: number
+#: includes/class-catalogue.php:583
+#, php-format
+msgid "up to %d BPM"
+msgstr ""
+
+#. translators: 1: number, 2: larger number
+#: includes/class-catalogue.php:586
+#, php-format
+msgid "%1$d to %2$d BPM"
+msgstr ""
+
+#: includes/class-catalogue.php:596
+msgid "Chosen filters"
+msgstr ""
+
+#: includes/class-catalogue.php:598
+msgid "remove"
+msgstr ""
+
+#: includes/class-catalogue.php:600
+msgid "Clear all"
+msgstr ""
+
+#: includes/class-catalogue.php:622
+msgid "Sort by"
+msgstr ""
+
+#: includes/class-catalogue.php:623
+msgid "Album order"
+msgstr ""
+
+#: includes/class-catalogue.php:623
+msgid "Newest"
+msgstr ""
+
+#: includes/class-catalogue.php:624
+msgid "Title"
+msgstr ""
+
+#: includes/class-catalogue.php:630
+msgid "No track fits all of this. Remove a filter to see more."
+msgstr ""
+
+#. translators: %d: page number
+#: includes/class-catalogue.php:641
+#, php-format
+msgid "Page %d"
+msgstr ""
+
+#: includes/class-catalogue.php:652
+msgid "Play all"
+msgstr ""
+
+#: includes/class-catalogue.php:668
+msgid "Filter by tag"
 msgstr ""
 
 #: includes/class-downloads.php:60
@@ -460,129 +1008,499 @@ msgstr ""
 msgid "Draft text, not yet checked by a lawyer"
 msgstr ""
 
-#: includes/class-marking.php:198
-#: includes/class-marking.php:284
-#: includes/class-marking.php:443
-#: includes/class-marking.php:610
-msgid "earmark sent an unexpected answer."
+#: includes/class-looks.php:33
+msgid "Catalogue"
 msgstr ""
 
-#: includes/class-marking.php:250
-msgid "earmark already has a marking job for this ID. A new ID is requested."
+#: includes/class-looks.php:34
+msgid "Dark. Filters on the left, covers and tracks on the right. For many tracks."
 msgstr ""
 
-#: includes/class-marking.php:273
-msgid "The marking job has expired and is started again."
+#: includes/class-looks.php:43
+msgid "Beat store"
+msgstr ""
+
+#: includes/class-looks.php:44
+msgid "Light and dense. Waveform, BPM, key and price in every row."
+msgstr ""
+
+#: includes/class-looks.php:53
+#: includes/class-track-editor.php:189
+msgid "Artist"
+msgstr ""
+
+#: includes/class-looks.php:54
+msgid "Your newest album large, few words. For small catalogues."
+msgstr ""
+
+#: includes/class-looks.php:70
+msgid "As in your theme"
+msgstr ""
+
+#: includes/class-looks.php:71
+msgid "Plain"
+msgstr ""
+
+#: includes/class-looks.php:72
+msgid "Narrow"
+msgstr ""
+
+#: includes/class-looks.php:73
+msgid "Serif"
+msgstr ""
+
+#: includes/class-looks.php:74
+msgid "Typewriter"
+msgstr ""
+
+#: includes/class-looks.php:170
+#: includes/class-looks.php:279
+msgid "The text is hard to read on this background. Choose colours that differ more."
+msgstr ""
+
+#: includes/class-looks.php:173
+#: includes/class-looks.php:280
+msgid "Buttons hardly stand out from this background. Choose another button colour."
+msgstr ""
+
+#: includes/class-looks.php:229
+msgid "Look saved."
+msgstr ""
+
+#: includes/class-looks.php:257
+msgid "The preview appears here as soon as your first track is marked."
+msgstr ""
+
+#: includes/class-looks.php:259
+#: includes/class-looks.php:338
+#: includes/class-looks.php:343
+msgid "Preview"
+msgstr ""
+
+#: includes/class-looks.php:284
+msgid "Background"
+msgstr ""
+
+#: includes/class-looks.php:285
+msgid "Boxes"
+msgstr ""
+
+#: includes/class-looks.php:286
+msgid "Text"
+msgstr ""
+
+#: includes/class-looks.php:287
+msgid "Buttons and waveform"
+msgstr ""
+
+#: includes/class-looks.php:296
+msgid "Your music page"
+msgstr ""
+
+#: includes/class-looks.php:298
+msgid "Open the page"
+msgstr ""
+
+#: includes/class-looks.php:299
+msgid "Edit title and address"
+msgstr ""
+
+#: includes/class-looks.php:301
+msgid "One page with all your tracks, ready to be linked from your menu."
+msgstr ""
+
+#: includes/class-looks.php:302
+msgid "Create my music page"
+msgstr ""
+
+#: includes/class-looks.php:307
+msgid "Choose a look"
+msgstr ""
+
+#: includes/class-looks.php:322
+msgid "Font"
+msgstr ""
+
+#: includes/class-looks.php:328
+msgid "Corners"
+msgstr ""
+
+#: includes/class-looks.php:330
+msgid "Back to the original colours"
+msgstr ""
+
+#: includes/class-looks.php:340
+msgid "Computer"
+msgstr ""
+
+#: includes/class-looks.php:341
+msgid "Phone"
 msgstr ""
 
 #. translators: %s: reason
-#: includes/class-marking.php:281
+#: includes/class-marking.php:112
 #, php-format
 msgid "This file could not be marked. %s"
 msgstr ""
 
-#: includes/class-marking.php:366
+#: includes/class-marking.php:282
+msgid "earmark already has a marking job for this ID. A new ID is requested."
+msgstr ""
+
+#: includes/class-marking.php:305
+msgid "The marking job has expired and is started again."
+msgstr ""
+
+#: includes/class-marking.php:404
 msgid "earmark sent a file that is not audio."
 msgstr ""
 
-#: includes/class-marking.php:501
+#: includes/class-marking.php:539
 msgid "The preview could not be saved in the uploads folder."
 msgstr ""
 
-#: includes/class-marking.php:584
+#: includes/class-marking.php:640
 msgid "The track itself is not ready. Fix the track, then try again here."
 msgstr ""
 
-#: includes/class-marking.php:613
+#: includes/class-marking.php:669
 msgid "This purchase has been revoked at earmark."
 msgstr ""
 
+#. translators: 1: reason, 2: track
+#: includes/class-marking.php:730
+#, php-format
+msgid "Earmark: %1$s The buyer of “%2$s” got the file with the track ID instead of a personal copy."
+msgstr ""
+
+#: includes/class-modules.php:26
+msgid "Pages with a cover, a description and tracks in your order, with “Play all”. An album is a page, not a product: buyers still license single tracks."
+msgstr ""
+
+#: includes/class-modules.php:31
+msgid "Tags and search"
+msgstr ""
+
+#: includes/class-modules.php:32
+msgid "Genre, mood, instrument, keywords, BPM and key for every track. Visitors search and filter your music page."
+msgstr ""
+
+#: includes/class-modules.php:37
+msgid "Tag suggestions (AI)"
+msgstr ""
+
+#: includes/class-modules.php:38
+msgid "earmark listens to a track and suggests tags, BPM and key. Nothing becomes public until you confirm it."
+msgstr ""
+
+#: includes/class-modules.php:44
+msgid "Purchase IDs"
+msgstr ""
+
+#: includes/class-modules.php:45
+msgid "Every buyer gets a personal copy with its own ID, so you can tell which copy turned up somewhere. The buyer waits a few minutes for it."
+msgstr ""
+
+#. translators: %s: module
+#: includes/class-modules.php:124
+#, php-format
+msgid "“%s” is on."
+msgstr ""
+
+#. translators: %s: module
+#: includes/class-modules.php:127
+#, php-format
+msgid "“%s” is off. Nothing was deleted; everything is back when you switch it on again."
+msgstr ""
+
+#: includes/class-modules.php:142
+msgid "Add an album or playlist"
+msgstr ""
+
+#: includes/class-modules.php:143
+msgid "All albums and playlists"
+msgstr ""
+
+#: includes/class-modules.php:146
+msgid "Open a track to tag it"
+msgstr ""
+
+#: includes/class-modules.php:148
+msgid "Review suggestions"
+msgstr ""
+
+#: includes/class-modules.php:150
+msgid "Settings"
+msgstr ""
+
+#: includes/class-modules.php:165
+msgid "Your store: watermark and licences"
+msgstr ""
+
+#: includes/class-modules.php:165
+msgid "Always on"
+msgstr ""
+
+#: includes/class-modules.php:166
+msgid "Every track carries an inaudible ID and is sold with a licence. Wherever a file turns up, the ID leads back to you and to what the buyer may do with it. The player, the sale and the downloads belong to it."
+msgstr ""
+
+#. translators: %d: number of tracks
+#: includes/class-modules.php:171
+#, php-format
+msgid "%d track is marked and for sale."
+msgid_plural "%d tracks are marked and for sale."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-modules.php:174
+msgid "Licences and prices"
+msgstr ""
+
+#: includes/class-modules.php:177
+msgid "Add what you need. Switching a module off only hides it; your data stays."
+msgstr ""
+
+#: includes/class-modules.php:184
+msgid "On"
+msgstr ""
+
+#: includes/class-modules.php:189
+msgid "Also switches on “Tags and search”."
+msgstr ""
+
+#: includes/class-modules.php:191
+msgid "Switching this off also switches off the suggestions."
+msgstr ""
+
+#: includes/class-modules.php:193
+msgid "Your earmark plan does not include purchase IDs. Buyers get the track’s marked file instead."
+msgstr ""
+
+#: includes/class-modules.php:203
+msgid "Switch off"
+msgstr ""
+
+#: includes/class-modules.php:205
+msgid "Switch on"
+msgstr ""
+
+#. translators: %d: number of tracks
+#: includes/class-plan.php:103
+#, php-format
+msgid "%d track is being marked now."
+msgid_plural "%d tracks are being marked now."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-plan.php:105
+msgid "Your plan still has no room for more marked tracks."
+msgstr ""
+
+#: includes/class-plan.php:120
+msgid "Your earmark plan"
+msgstr ""
+
+#. translators: %d: number of tracks
+#: includes/class-plan.php:126
+#, php-format
+msgid "%d marked track."
+msgid_plural "%d marked tracks."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: used, 2: allowed number
+#: includes/class-plan.php:129
+#, php-format
+msgid "%1$d of %2$d marked tracks used."
+msgstr ""
+
+#: includes/class-plan.php:135
+msgid "Purchase IDs: included."
+msgstr ""
+
+#: includes/class-plan.php:135
+msgid "Purchase IDs: not included."
+msgstr ""
+
+#: includes/class-plan.php:137
+msgid "The limits are not switched on at the moment, so nothing is refused."
+msgstr ""
+
+#. translators: %d: number of tracks
+#: includes/class-plan.php:145
+#, php-format
+msgid "%d track is waiting for room in your plan."
+msgid_plural "%d tracks are waiting for room in your plan."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-plan.php:146
+msgid "Their audio, licences and prices are saved here. Marking goes on by itself, at the latest a day after your plan has room again, or right away with this button. Tracks that are already marked stay for sale."
+msgstr ""
+
+#: includes/class-plan.php:147
+msgid "Continue now"
+msgstr ""
+
+#: includes/class-plan.php:148
+msgid "Your account at earmark"
+msgstr ""
+
 #. translators: %s: track title
-#: includes/class-player.php:42
+#: includes/class-player.php:43
 #, php-format
 msgid "Play %s"
 msgstr ""
 
 #. translators: %s: track title
-#: includes/class-player.php:44
+#: includes/class-player.php:45
 #, php-format
 msgid "Pause %s"
 msgstr ""
 
 #. translators: 1: position, 2: length, e.g. "0:42 of 3:10"
-#: includes/class-player.php:46
+#: includes/class-player.php:47
 #, php-format
 msgid "%1$s of %2$s"
 msgstr ""
 
-#: includes/class-player.php:47
+#: includes/class-player.php:48
 msgid "This preview could not be played."
 msgstr ""
 
-#: includes/class-player.php:71
-msgid "Earmark player"
+#: includes/class-player.php:49
+msgid "Player"
 msgstr ""
 
-#: includes/class-player.php:72
-msgid "Play your tracks and sell licences."
+#: includes/class-player.php:50
+msgid "Previous track"
 msgstr ""
 
-#: includes/class-player.php:73
-msgid "Which tracks?"
+#: includes/class-player.php:51
+msgid "Next track"
 msgstr ""
 
-#: includes/class-player.php:74
-msgid "Tick nothing to show your newest tracks."
-msgstr ""
-
-#: includes/class-player.php:75
-msgid "How many of the newest tracks"
-msgstr ""
-
-#: includes/class-player.php:76
-msgid "Show licences and buy buttons"
-msgstr ""
-
-#: includes/class-player.php:77
-msgid "No finished tracks yet. Add one under Earmark > Add track."
-msgstr ""
-
-#: includes/class-player.php:179
-msgid "Playlist"
-msgstr ""
-
-#: includes/class-player.php:199
+#: includes/class-player.php:52
+#: includes/class-player.php:393
 msgid "Position in the track"
 msgstr ""
 
-#: includes/class-player.php:247
+#: includes/class-player.php:53
+msgid "Queue"
+msgstr ""
+
+#. translators: %d: number of tracks
+#: includes/class-player.php:55
+#, php-format
+msgid "Tracks found: %d"
+msgstr ""
+
+#: includes/class-player.php:86
+msgid "Earmark player"
+msgstr ""
+
+#: includes/class-player.php:87
+msgid "Play your tracks and sell licences."
+msgstr ""
+
+#: includes/class-player.php:88
+msgid "Which tracks?"
+msgstr ""
+
+#: includes/class-player.php:89
+msgid "Tick nothing to show your newest tracks."
+msgstr ""
+
+#: includes/class-player.php:90
+msgid "How many of the newest tracks"
+msgstr ""
+
+#: includes/class-player.php:91
+msgid "Show licences and buy buttons"
+msgstr ""
+
+#: includes/class-player.php:92
+msgid "No finished tracks yet. Add one under Earmark > Add track."
+msgstr ""
+
+#: includes/class-player.php:98
+msgid "As in the store"
+msgstr ""
+
+#: includes/class-player.php:115
+msgid "Earmark music page"
+msgstr ""
+
+#: includes/class-player.php:116
+msgid "All your tracks, with albums, search and filters if they are switched on."
+msgstr ""
+
+#: includes/class-player.php:117
+msgid "Tracks per page"
+msgstr ""
+
+#: includes/class-player.php:236
+msgid "This track is not for sale at the moment."
+msgstr ""
+
+#: includes/class-player.php:417
+#: includes/class-tags.php:274
+msgid "Tags"
+msgstr ""
+
+#: includes/class-player.php:458
 msgid "Free"
 msgstr ""
 
-#: includes/class-player.php:252
+#: includes/class-player.php:463
 msgid "Buy"
 msgstr ""
 
-#: includes/class-player.php:252
+#: includes/class-player.php:463
 msgid "Get it free"
 msgstr ""
 
-#: includes/class-player.php:254
+#: includes/class-player.php:465
 #, php-format
 msgid "“%1$s” with licence %2$s"
 msgstr ""
 
+#: includes/class-player.php:472
+msgid "Choose your licence"
+msgstr ""
+
+#: includes/class-player.php:473
+msgid "After payment you get the full track and the text of your licence. The file carries an inaudible ID that leads back to this track and its licences."
+msgstr ""
+
+#: includes/class-player.php:478
+msgid "Free licence"
+msgstr ""
+
 #. translators: %s: lowest price
-#: includes/class-player.php:265
+#: includes/class-player.php:481
+#, php-format
+msgid "Free or from %s"
+msgstr ""
+
+#. translators: %s: lowest price
+#: includes/class-player.php:484
 #, php-format
 msgid "Licences from %s"
 msgstr ""
 
-#: includes/class-player.php:280
+#. translators: %s: track title
+#: includes/class-player.php:487
+#, php-format
+msgid "for “%s”"
+msgstr ""
+
+#: includes/class-player.php:502
 msgid "This track is no longer available."
 msgstr ""
 
-#: includes/class-plugin.php:60
+#: includes/class-plugin.php:64
 msgid "Earmark Store needs WooCommerce. Please install and activate it."
 msgstr ""
 
@@ -750,6 +1668,59 @@ msgstr ""
 msgid "Your web server would hand out private files to anyone. Nothing has been stored."
 msgstr ""
 
+#: includes/class-tags.php:45
+msgid "Genre"
+msgstr ""
+
+#: includes/class-tags.php:46
+msgid "Mood"
+msgstr ""
+
+#: includes/class-tags.php:47
+msgid "Instrument"
+msgstr ""
+
+#: includes/class-tags.php:48
+msgid "Keyword"
+msgstr ""
+
+#. translators: %s: Genre, Mood, Instrument or Keyword
+#: includes/class-tags.php:65
+#, php-format
+msgid "Search: %s"
+msgstr ""
+
+#. translators: %s: note, e.g. "D"
+#: includes/class-tags.php:126
+#, php-format
+msgid "%s minor"
+msgstr ""
+
+#: includes/class-tags.php:126
+#, php-format
+msgid "%s major"
+msgstr ""
+
+#: includes/class-tags.php:238
+msgid "Type a tag and press Enter"
+msgstr ""
+
+#: includes/class-tags.php:254
+msgid "Half"
+msgstr ""
+
+#: includes/class-tags.php:255
+msgid "Double"
+msgstr ""
+
+#: includes/class-tags.php:257
+msgid "Not set"
+msgstr ""
+
+#: includes/class-tags.php:274
+msgid "Visitors find the track by these on your music page."
+msgstr ""
+
 #: includes/class-track-editor.php:50
 msgid "Track and licences (Earmark)"
 msgstr ""
@@ -800,144 +1771,154 @@ msgstr ""
 msgid "The last attempt failed (%s) and is repeated automatically."
 msgstr ""
 
-#: includes/class-track-editor.php:118
+#. translators: %s: reason
+#: includes/class-track-editor.php:119
+#, php-format
+msgid "%s This track is saved with its audio, licences and prices, and is marked as soon as there is room. Tracks that are for sale stay for sale."
+msgstr ""
+
+#: includes/class-track-editor.php:121
 msgid "Save the product to start marking."
 msgstr ""
 
-#: includes/class-track-editor.php:150
+#: includes/class-track-editor.php:153
 msgid "First connect your shop to earmark."
 msgstr ""
 
-#: includes/class-track-editor.php:150
+#: includes/class-track-editor.php:153
 msgid "Go to the setup page"
 msgstr ""
 
-#: includes/class-track-editor.php:160
+#: includes/class-track-editor.php:163
 msgid "Is this product a track? Choose its audio file here to sell it with licences."
 msgstr ""
 
-#: includes/class-track-editor.php:163
+#: includes/class-track-editor.php:166
 msgid "Audio file"
 msgstr ""
 
-#: includes/class-track-editor.php:171
+#: includes/class-track-editor.php:174
 msgid "Replace the audio file"
 msgstr ""
 
-#: includes/class-track-editor.php:171
+#: includes/class-track-editor.php:174
 msgid "Choose the original in full quality"
 msgstr ""
 
-#: includes/class-track-editor.php:174
+#: includes/class-track-editor.php:177
 msgid "WAV, FLAC or AIFF, up to 300 MB. MP3 works too, with lower quality. The original stays private; visitors only hear a marked preview."
 msgstr ""
 
-#: includes/class-track-editor.php:180
+#: includes/class-track-editor.php:183
 msgid "Licences"
 msgstr ""
 
-#: includes/class-track-editor.php:183
+#: includes/class-track-editor.php:186
 msgid "Details"
 msgstr ""
 
-#: includes/class-track-editor.php:184
+#: includes/class-track-editor.php:187
 msgid "The product name above is the title of the track."
 msgstr ""
 
-#: includes/class-track-editor.php:186
-msgid "Artist"
-msgstr ""
-
-#: includes/class-track-editor.php:190
+#: includes/class-track-editor.php:193
 msgid "ISRC (optional)"
 msgstr ""
 
-#: includes/class-track-editor.php:194
+#: includes/class-track-editor.php:198
 msgid "Personal copy for every buyer"
 msgstr ""
 
-#: includes/class-track-editor.php:196
+#: includes/class-track-editor.php:200
 msgid "As in the setup (on)"
 msgstr ""
 
-#: includes/class-track-editor.php:196
+#: includes/class-track-editor.php:200
 msgid "As in the setup (off)"
 msgstr ""
 
-#: includes/class-track-editor.php:197
+#: includes/class-track-editor.php:201
 msgid "On for this track"
 msgstr ""
 
-#: includes/class-track-editor.php:198
+#: includes/class-track-editor.php:202
 msgid "Off for this track"
 msgstr ""
 
 #. translators: %s: ID
-#: includes/class-track-editor.php:205
+#: includes/class-track-editor.php:211
 #, php-format
 msgid "earmark ID: %s"
 msgstr ""
 
-#: includes/class-track-editor.php:232
+#: includes/class-track-editor.php:238
 msgid "The ISRC was not saved: it has 12 characters, for example DEABC2600001."
 msgstr ""
 
-#: includes/class-track-editor.php:252
+#: includes/class-track-editor.php:257
 msgid "Choose at least one licence with a price, otherwise the track cannot be bought."
 msgstr ""
 
-#: includes/class-track-editor.php:333
+#: includes/class-track-editor.php:339
 msgid "Please choose a WAV, FLAC, AIFF or MP3 file."
 msgstr ""
 
-#: includes/class-track-editor.php:336
+#: includes/class-track-editor.php:342
 msgid "The file is empty or larger than 300 MB."
 msgstr ""
 
-#: includes/class-track-editor.php:344
+#: includes/class-track-editor.php:350
 msgid "There is not enough free space on your web server."
 msgstr ""
 
-#: includes/class-track-editor.php:376
+#: includes/class-track-editor.php:382
 msgid "This upload has expired. Please choose the file again."
 msgstr ""
 
-#: includes/class-track-editor.php:384
+#: includes/class-track-editor.php:390
 msgid "The upload does not match the file."
 msgstr ""
 
-#: includes/class-track-editor.php:389
+#: includes/class-track-editor.php:395
 msgid "This is not a WAV, FLAC, AIFF or MP3 file, whatever its name says."
 msgstr ""
 
-#: includes/class-track-editor.php:397
+#: includes/class-track-editor.php:403
 msgid "The file could not be saved. Is the disk of your web server full?"
 msgstr ""
 
-#: includes/class-track-editor.php:455
+#: includes/class-track-editor.php:461
 msgid "Not saved yet"
 msgstr ""
 
-#: includes/class-track-editor.php:456
+#: includes/class-track-editor.php:462
 msgid "Being marked"
 msgstr ""
 
-#: includes/class-track-editor.php:457
+#: includes/class-track-editor.php:463
 msgid "Ready"
 msgstr ""
 
-#: includes/class-track-editor.php:458
+#: includes/class-track-editor.php:464
 msgid "Problem"
 msgstr ""
 
-#: includes/class-track-editor.php:462
+#: includes/class-track-editor.php:465
+msgid "Waiting for your plan"
+msgstr ""
+
+#: includes/class-track-editor.php:469
 msgid "Sold exclusively"
 msgstr ""
 
 #. translators: 1: licence name, 2: error
-#: includes/class-track.php:149
+#: includes/class-track.php:187
 #, php-format
 msgid "The licence “%1$s” is not offered yet: %2$s"
+msgstr ""
+
+#: includes/class-track.php:454
+msgid "Listen and choose a licence"
 msgstr ""
 
 #: includes/emails.php:24
@@ -982,6 +1963,37 @@ msgstr ""
 msgid "Open the order"
 msgstr ""
 
+#: blocks/catalogue/block.json
+msgctxt "block title"
+msgid "Earmark music page"
+msgstr ""
+
+#: blocks/catalogue/block.json
+msgctxt "block description"
+msgid "All your tracks, with albums, search and filters if they are switched on."
+msgstr ""
+
+#: blocks/catalogue/block.json
+#: blocks/player/block.json
+msgctxt "block keyword"
+msgid "music"
+msgstr ""
+
+#: blocks/catalogue/block.json
+msgctxt "block keyword"
+msgid "store"
+msgstr ""
+
+#: blocks/catalogue/block.json
+msgctxt "block keyword"
+msgid "albums"
+msgstr ""
+
+#: blocks/catalogue/block.json
+msgctxt "block keyword"
+msgid "search"
+msgstr ""
+
 #: blocks/player/block.json
 msgctxt "block title"
 msgid "Earmark player"
@@ -990,11 +2002,6 @@ msgstr ""
 #: blocks/player/block.json
 msgctxt "block description"
 msgid "Play your tracks and sell licences."
-msgstr ""
-
-#: blocks/player/block.json
-msgctxt "block keyword"
-msgid "music"
 msgstr ""
 
 #: blocks/player/block.json

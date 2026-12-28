@@ -17,7 +17,7 @@ re-recorded, can look it up. Spec and decisions: [SPEC.md](SPEC.md).
 | `tagger/` | Python service that suggests tags, BPM and key ([tagger/README.md](tagger/README.md)), optional |
 | `ui/` | ClojureScript (shadow-cljs, reagent): website and desktop UI |
 | `desktop/` | Tauri 2 shell around the UI and the `wmark` crate |
-| `wordpress/earmark-store/` | WordPress plugin (WooCommerce store with player); ZIP: `wordpress/build-zip.sh`; test shop: `wordpress/dev/up.sh`, `down.sh` |
+| `wordpress/earmark-store/` | WordPress plugin (WooCommerce store with player); ZIP: `wordpress/build-zip.sh`; test shop: `wordpress/dev/up.sh`, `down.sh`, demo catalogue `demo/run.sh`; checks: `e2e` (`npm test`), `integration.sh`, `perf.sh`, `zip-test.sh` |
 | `infra/` | Deploy: Hetzner box behind benjamin-schwerdtner.de/earmark ([infra/README.md](infra/README.md)) |
 
 ## Dev

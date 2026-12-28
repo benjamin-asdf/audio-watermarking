@@ -1,0 +1,18 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "earmark-store/catalogue",
+	"title": "Earmark music page",
+	"category": "media",
+	"icon": "playlist-audio",
+	"description": "All your tracks, with albums, search and filters if they are switched on.",
+	"keywords": [ "music", "store", "albums", "search" ],
+	"textdomain": "earmark-store",
+	"attributes": {
+		"look": { "type": "string", "default": "" },
+		"perPage": { "type": "number", "default": 25 }
+	},
+	"supports": { "html": false, "multiple": false, "align": [ "wide", "full" ] },
+	"editorScript": "earmark-store-block",
+	"editorStyle": "earmark-store"
+}

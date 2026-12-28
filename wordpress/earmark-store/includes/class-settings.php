@@ -26,9 +26,14 @@ class Settings {
 				'artist'           => '',
 				'contact'          => '',
 				'format'           => 'wav',
-				'personal'         => false,
+				'personal'         => true, // For all tracks; counts only while the module "Purchase IDs" is on.
 				'licences'         => array(), // Licence id => price for new tracks.
 				'delete_on_remove' => false,
+				'modules'          => array(), // Ids of modules that are on.
+				'look'             => 'catalogue',
+				'look_custom'      => array(), // Look id => changed values.
+				'music_page'       => 0,
+				'ai_auto'          => true, // Ask for suggestions as soon as a new track is marked.
 			)
 		);
 	}
@@ -48,7 +53,7 @@ class Settings {
 	 * @param array $values Already sanitized values.
 	 */
 	public static function save( array $values ) {
-		update_option( self::OPTION, array_merge( self::all(), $values ), false );
+		update_option( self::OPTION, array_merge( self::all(), $values ), true );
 	}
 
 	/**

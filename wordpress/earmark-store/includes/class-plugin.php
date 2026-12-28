@@ -35,6 +35,10 @@ class Plugin {
 		Sales::hooks();
 		Downloads::hooks();
 		Player::hooks();
+		Catalogue::hooks();
+		Looks::hooks();
+		Plan::hooks();
+		Modules::hooks();
 		Track_Editor::hooks();
 		if ( is_admin() ) {
 			Admin::hooks();
@@ -64,6 +68,10 @@ class Plugin {
 	 * Makes sure the two recurring jobs exist.
 	 */
 	public static function schedule() {
+		if ( get_option( 'earmark_store_resend_records' ) ) { // Set by an update of the plugin.
+			delete_option( 'earmark_store_resend_records' );
+			as_enqueue_async_action( 'earmark_store_check_records', array( 0 ), Marking::GROUP );
+		}
 		if ( get_transient( 'earmark_store_scheduled' ) ) {
 			return;
 		}
@@ -77,15 +85,13 @@ class Plugin {
 	}
 
 	/**
-	 * Daily: new licence versions, abandoned uploads, outdated public records.
+	 * Daily: new licence versions, abandoned uploads, tracks waiting for the plan, outdated public records.
 	 */
 	public static function daily() {
-		global $wpdb;
 		Storage::clean_tmp();
 		Licences::all( true );
-		foreach ( $wpdb->get_col( $wpdb->prepare( "SELECT product_id FROM %i WHERE status = 'ready'", DB::table( 'tracks' ) ) ) as $id ) {
-			Marking::schedule_hook( 'earmark_store_record', $id );
-		}
+		Plan::resume();
+		Track::check_records();
 	}
 
 	/**
@@ -93,6 +99,7 @@ class Plugin {
 	 */
 	public static function activate() {
 		DB::install();
+		update_option( 'earmark_store_flush', 1 );
 	}
 
 	/**

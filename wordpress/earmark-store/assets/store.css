@@ -1,77 +1,329 @@
 /*
- * Player and order section. Structure only; every colour, the font and the corners come from the
- * variables below. The defaults follow the theme's text colour, so they work on light and dark pages.
- * :where() has no weight: any selector, e.g. `.my-look { --earmark-accent: … }` on the player itself
- * or `.my-look .earmark-player`, overrides them.
+ * Everything the store shows, in three looks. Same markup in each; a look is a class
+ * (earmark-look-…) plus the variables in its style attribute (class-looks.php):
+ * --earmark-bg, --earmark-surface, --earmark-text, --earmark-accent, --earmark-on-accent,
+ * --earmark-font, --earmark-radius. The colours below are mixed from them.
+ *
+ * ":is(#em, .earmark-store)" weighs as much as an id, although only the class is used: themes style
+ * plain buttons, links and lists with heavy selectors.
  */
-:where(.earmark-player, .earmark-order) {
-	--earmark-font: inherit;
-	--earmark-text: inherit;
-	--earmark-surface: transparent;
-	--earmark-accent: #3a7d6a;
-	--earmark-on-accent: #fff;
-	--earmark-bar: color-mix(in srgb, currentcolor 28%, transparent);
-	--earmark-line: color-mix(in srgb, currentcolor 18%, transparent);
-	--earmark-yes: var(--earmark-accent);
-	--earmark-no: #c4453f;
-	--earmark-radius: 10px;
+.earmark-store {
+	--earmark-muted: color-mix(in srgb, var(--earmark-text) 74%, var(--earmark-bg));
+	--earmark-line: color-mix(in srgb, var(--earmark-text) 16%, var(--earmark-bg));
+	--earmark-edge: color-mix(in srgb, var(--earmark-text) 55%, var(--earmark-bg));
+	--earmark-bar: color-mix(in srgb, var(--earmark-text) 34%, var(--earmark-surface));
+	--earmark-soft: color-mix(in srgb, var(--earmark-text) 9%, var(--earmark-surface));
+	--earmark-small: calc(var(--earmark-radius) * .6);
+	box-sizing: border-box; background: var(--earmark-bg); color: var(--earmark-text);
+	font-family: var(--earmark-font); font-size: 16px; line-height: 1.5; letter-spacing: normal; text-align: start;
 }
-.earmark-player, .earmark-order { font-family: var(--earmark-font); color: var(--earmark-text); }
-.earmark-player { box-sizing: border-box; margin: 1.5em 0; padding: 0; list-style: none; font-size: 1rem; line-height: 1.5; }
-.earmark-player *, .earmark-order * { box-sizing: border-box; }
-.earmark-playlist { border: 1px solid var(--earmark-line); background: var(--earmark-surface); border-radius: var(--earmark-radius); }
-.earmark-playlist > li { margin: 0; padding: 12px 16px; }
-.earmark-playlist > li + li { border-top: 1px solid var(--earmark-line); }
-.earmark-single > .earmark-track { padding: 16px; border: 1px solid var(--earmark-line); background: var(--earmark-surface); border-radius: var(--earmark-radius); }
+:is(#em, .earmark-store) *, :is(#em, .earmark-store) *::before, :is(#em, .earmark-store) *::after { box-sizing: border-box; }
+:is(#em, .earmark-store) [hidden] { display: none; }
+:is(#em, .earmark-store) :is(h1, h2, p, ul, ol, li, figure, fieldset, form) { margin: 0; padding: 0; border: 0; max-width: none; }
+:is(#em, .earmark-store) :is(p, ul, ol, li, a, summary, label, legend) { font-family: inherit; }
+:is(#em, .earmark-store) :is(ul, ol) { list-style: none; }
+:is(#em, .earmark-store) li::marker { content: none; }
+:is(#em, .earmark-store) :is(h1, h2) { color: inherit; font-family: inherit; font-weight: 700; line-height: 1.15; letter-spacing: -.01em; text-transform: none; }
+:is(#em, .earmark-store) :is(a, a:hover, a:focus, a:visited) { background: none; color: inherit; text-decoration: none; outline: 0; box-shadow: none; }
+:is(#em, .earmark-store) :is(a, button, summary, input, select, .earmark-wave):focus-visible { outline: 3px solid var(--earmark-text); outline-offset: 2px; }
+:is(#em, .earmark-store) :is(button, input, select) { font: inherit; letter-spacing: inherit; text-transform: none; box-shadow: none; }
+:is(#em, .earmark-store) svg { width: 1.35em; height: 1.35em; fill: currentColor; flex: none; }
+:is(#em, .earmark-store) img { display: block; max-width: 100%; }
+:is(#em, .earmark-store) summary { cursor: pointer; }
+:is(#em, .earmark-store) .screen-reader-text { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.earmark-track { display: grid; grid-template-columns: 48px minmax(8em, 1fr) minmax(0, 2.4fr) auto; gap: 8px 16px; align-items: center; }
-.earmark-track > audio { grid-column: 1 / -1; width: 100%; }
-.earmark-track.is-ready > audio { display: none; }
-.earmark-track:not(.is-ready) > .earmark-names { grid-column: 1 / -1; }
-.earmark-track [hidden] { display: none; }
-.earmark-play { display: grid; place-items: center; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--earmark-accent); color: var(--earmark-on-accent); cursor: pointer; }
-.earmark-play:hover { filter: brightness(1.15); }
-.earmark-play svg { width: 26px; height: 26px; fill: currentColor; }
-.earmark-icon-pause, .is-playing .earmark-icon-play { display: none; }
-.is-playing .earmark-icon-pause { display: inline; }
-.earmark-names { min-width: 0; }
-.earmark-title, .earmark-artist { display: block; overflow-wrap: anywhere; }
-.earmark-title { font-weight: 600; line-height: 1.3; }
-.earmark-title a { color: inherit; text-decoration: none; }
-.earmark-title a:hover, .earmark-title a:focus { text-decoration: underline; }
-.earmark-artist { font-size: .875em; opacity: .75; }
-/* The script reads the two colours of the waveform from here: played and not played. */
-.earmark-wave { caret-color: var(--earmark-bar); height: 48px; cursor: pointer; touch-action: pan-y; border-radius: 4px; }
-.earmark-wave canvas { color: var(--earmark-accent); display: block; width: 100%; height: 100%; }
-.earmark-time { min-width: 6.2em; text-align: right; font-size: .875em; font-variant-numeric: tabular-nums; }
-.earmark-play:focus-visible, .earmark-wave:focus-visible, .earmark-licences summary:focus-visible { outline: 3px solid var(--earmark-accent); outline-offset: 3px; }
-.earmark-error { grid-column: 1 / -1; margin: 0; color: var(--earmark-no); }
+/* Buttons and fields */
+:is(#em, .earmark-store) :is(.earmark-button, .earmark-button:hover, .earmark-button:focus, .earmark-button:visited) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 8px 18px; border: 1px solid var(--earmark-accent); border-radius: var(--earmark-radius); background: var(--earmark-accent); color: var(--earmark-on-accent); font-size: 15px; font-weight: 600; line-height: 1.3; cursor: pointer; }
+:is(#em, .earmark-store) .earmark-button:hover { filter: brightness(1.12); }
+:is(#em, .earmark-store) :is(.earmark-button.is-quiet, .earmark-button.is-quiet:hover, .earmark-button.is-quiet:focus) { border-color: var(--earmark-edge); background: transparent; color: var(--earmark-text); }
+:is(#em, .earmark-store) :is(input[type="number"], input[type="search"], select) { height: 42px; margin: 0; padding: 0 12px; border: 1px solid var(--earmark-edge); border-radius: var(--earmark-radius); background: var(--earmark-surface); color: var(--earmark-text); font-size: 16px; }
+:is(#em, .earmark-store) input::placeholder { color: var(--earmark-muted); opacity: 1; }
 
-.earmark-licences, .earmark-cards { grid-column: 1 / -1; }
-.earmark-licences { margin-left: 64px; }
-.earmark-licences summary { cursor: pointer; font-size: .9em; width: fit-content; }
-.earmark-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 8px 0 0; padding: 0; list-style: none; }
-.earmark-card { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 14px; border: 1px solid var(--earmark-line); background: var(--earmark-surface); border-radius: calc(var(--earmark-radius) * .8); }
-.earmark-card-head { display: flex; justify-content: space-between; gap: 8px; }
-.earmark-price { font-weight: 600; white-space: nowrap; }
-.earmark-points { margin: 0; padding: 0; list-style: none; font-size: .875em; }
-.earmark-points li { position: relative; margin: 0; padding-left: 1.5em; }
-.earmark-points li::before { position: absolute; left: 0; content: "•"; }
-.earmark-points .earmark-yes::before { content: "✓"; color: var(--earmark-yes); }
-.earmark-points .earmark-no::before { content: "✕"; color: var(--earmark-no); }
-.earmark-points .earmark-no .earmark-point { opacity: .7; text-decoration: line-through; }
-.earmark-review { margin: 0; font-size: .8em; opacity: .75; }
-.earmark-card .earmark-buy { margin-top: auto; text-align: center; }
+/* One track, a list of tracks */
+:is(#em, .earmark-store) .earmark-player { container: earmark-list / inline-size; }
+:is(#em, .earmark-store) .earmark-playlist > li + li { margin-top: 2px; }
+:is(#em, .earmark-store) .earmark-track { position: relative; display: grid; grid-template: "cover play names wave bpm key time buy" minmax(48px, auto) / 48px 44px minmax(9em, 1.4fr) minmax(0, 1fr) 62px 68px auto 164px; gap: 0 13px; align-items: center; padding: 10px 14px 10px 10px; border-radius: var(--earmark-small); background: var(--earmark-surface); }
+:is(#em, .earmark-store) .earmark-track > .earmark-cover { grid-area: cover; width: 48px; height: 48px; }
+:is(#em, .earmark-store) .earmark-cover { display: block; overflow: hidden; aspect-ratio: 1; border-radius: var(--earmark-small); background: var(--earmark-soft); }
+:is(#em, .earmark-store) .earmark-cover img { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
+:is(#em, .earmark-store) .earmark-cover.is-empty { display: grid; place-items: center; color: var(--earmark-muted); }
+:is(#em, .earmark-store) .earmark-cover.is-empty svg { width: 42%; height: 42%; }
+:is(#em, .earmark-store) :is(.earmark-play, .earmark-play:hover, .earmark-play:focus) { grid-area: play; display: grid; place-items: center; width: 44px; height: 44px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--earmark-accent); color: var(--earmark-on-accent); cursor: pointer; }
+:is(#em, .earmark-store) .earmark-play[hidden] { display: none; }
+:is(#em, .earmark-store) .earmark-play:hover { filter: brightness(1.12); }
+:is(#em, .earmark-store) .earmark-play svg { width: 24px; height: 24px; }
+:is(#em, .earmark-store) :is(.earmark-icon-pause, .is-playing .earmark-icon-play) { display: none; }
+:is(#em, .earmark-store) .is-playing .earmark-icon-pause { display: inline; }
+:is(#em, .earmark-store) .earmark-names { grid-area: names; min-width: 0; }
+:is(#em, .earmark-store) .earmark-title { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; font-weight: 600; line-height: 1.3; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+:is(#em, .earmark-store) .earmark-artist { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#em, .earmark-store) .earmark-title a:hover { text-decoration: underline; }
+:is(#em, .earmark-store) .earmark-artist { color: var(--earmark-muted); font-size: 14px; line-height: 1.4; }
+:is(#em, .earmark-store) .earmark-tags { grid-area: tags; display: none; overflow: hidden; max-height: 48px; color: var(--earmark-muted); font-size: 14px; line-height: 24px; }
+:is(#em, .earmark-store) .earmark-tags a { display: inline-block; min-width: 24px; }
+:is(#em, .earmark-store) .earmark-tags li { display: inline-block; white-space: nowrap; }
+:is(#em, .earmark-store) .earmark-tags li:not(:last-child)::after { content: "·"; margin-inline-start: .35em; }
+:is(#em, .earmark-store) .earmark-tags a:hover { color: var(--earmark-text); text-decoration: underline; }
+:is(#em, .earmark-store) .earmark-bpm { grid-area: bpm; }
+:is(#em, .earmark-store) .earmark-key { grid-area: key; }
+:is(#em, .earmark-store) :is(.earmark-bpm, .earmark-key, .earmark-time) { color: var(--earmark-muted); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+:is(#em, .earmark-store) .earmark-bpm b { color: var(--earmark-text); font-weight: 600; }
+/* The script reads the two colours of the waveform from here: not played (caret) and played. */
+:is(#em, .earmark-store) .earmark-wave { grid-area: wave; height: 44px; border-radius: 4px; caret-color: var(--earmark-bar); cursor: pointer; touch-action: pan-y; }
+:is(#em, .earmark-store) .earmark-wave canvas { display: block; width: 100%; height: 100%; color: var(--earmark-accent); }
+:is(#em, .earmark-store) .earmark-time { grid-area: time; min-width: 5.6em; text-align: end; }
+:is(#em, .earmark-store) .earmark-track > audio { grid-column: 4 / 7; width: 100%; height: 40px; }
+:is(#em, .earmark-store) .earmark-error { grid-column: 1 / -1; padding-top: 6px; font-weight: 600; }
+:is(#em, .earmark-store) .is-current .earmark-title { text-decoration: underline; text-decoration-color: var(--earmark-accent); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 
-.earmark-order { margin: 0 0 2em; }
+/* Licences: a button at the end of the row, the cards unfold below it */
+:is(#em, .earmark-store) .earmark-licences { grid-column: 1 / -1; }
+:is(#em, .earmark-store) .earmark-licences > summary { position: absolute; top: 16px; right: 14px; display: flex; align-items: center; justify-content: center; width: 164px; height: 36px; padding: 0 10px; border: 1px solid var(--earmark-accent); border-radius: var(--earmark-radius); background: var(--earmark-accent); color: var(--earmark-on-accent); font-size: 14px; font-weight: 600; list-style: none; white-space: nowrap; }
+:is(#em, .earmark-store) .earmark-licences > summary::-webkit-details-marker { display: none; }
+:is(#em, .earmark-store) .earmark-licences > summary:hover { filter: brightness(1.12); }
+:is(#em, .earmark-store) .earmark-licences[open] > summary { background: transparent; color: var(--earmark-text); border-color: var(--earmark-edge); }
+:is(#em, .earmark-store) .earmark-licences > .earmark-cards { padding-top: 14px; }
+:is(#em, .earmark-store) .earmark-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+:is(#em, .earmark-store) .earmark-card { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--earmark-line); border-radius: var(--earmark-radius); background: var(--earmark-bg); }
+:is(#em, .earmark-store) .earmark-card-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; font-size: 17px; }
+:is(#em, .earmark-store) .earmark-price { font-weight: 700; white-space: nowrap; }
+:is(#em, .earmark-store) .earmark-points { font-size: 14px; }
+:is(#em, .earmark-store) .earmark-points li { position: relative; padding-inline-start: 1.6em; }
+:is(#em, .earmark-store) .earmark-points li::before { position: absolute; inset-inline-start: 0; content: "•"; font-weight: 700; }
+:is(#em, .earmark-store) .earmark-points .earmark-yes::before { content: "✓"; }
+:is(#em, .earmark-store) .earmark-points .earmark-no { color: var(--earmark-muted); }
+:is(#em, .earmark-store) .earmark-points .earmark-no::before { content: "✕"; }
+:is(#em, .earmark-store) .earmark-points .earmark-no .earmark-point { text-decoration: line-through; }
+:is(#em, .earmark-store) .earmark-review { color: var(--earmark-muted); font-size: 13px; }
+:is(#em, .earmark-store) .earmark-card .earmark-buy { width: 100%; margin-top: auto; }
+:is(#em, .earmark-store) .earmark-promise { max-width: 60ch; color: var(--earmark-muted); font-size: 14px; }
+
+/* One track on its own, e.g. on the product page */
+:is(#em, .earmark-store) .earmark-single .earmark-track { grid-template: "play names names time" auto "wave wave wave wave" auto "bpm key tags tags" auto / 56px auto minmax(0, 1fr) auto; gap: 14px; padding: 22px; border-radius: 0; background: transparent; }
+:is(#em, .earmark-store) .earmark-single .earmark-track > .earmark-cover { display: none; }
+:is(#em, .earmark-store) .earmark-single :is(.earmark-play, .earmark-play:hover, .earmark-play:focus) { width: 56px; height: 56px; }
+:is(#em, .earmark-store) .earmark-single .earmark-title { font-size: 19px; }
+:is(#em, .earmark-store) .earmark-single .earmark-wave { height: 72px; }
+:is(#em, .earmark-store) .earmark-single .earmark-tags { display: block; max-height: none; }
+:is(#em, .earmark-store) .earmark-single :is(.earmark-bpm, .earmark-key, .earmark-tags):empty { display: none; }
+:is(#em, .earmark-store) .earmark-single .earmark-track > audio { grid-area: wave; }
+:is(#em, .earmark-store) .earmark-choose { grid-column: 1 / -1; display: grid; gap: 12px; }
+:is(#em, .earmark-store) .earmark-choose-title { font-size: 17px; font-weight: 700; }
+:is(#em, .earmark-store) .earmark-single .earmark-card { background: var(--earmark-surface); }
+
+/* The music page */
+.earmark-page { display: block; width: 100%; max-width: none; margin: 0 !important; padding: 0; }
+.earmark-page > :not(.earmark-store) { max-width: 1280px; margin-inline: auto; padding-inline: 20px; }
+.earmark-catalogue { container: earmark-page / inline-size; padding: 28px clamp(14px, 2.4vw, 36px) 56px; }
+.earmark-page > .earmark-store:not(.earmark-catalogue) { padding: 40px clamp(14px, 2.4vw, 36px); }
+.earmark-catalogue > * { max-width: 1320px; margin-inline: auto; }
+:is(#em, .earmark-store).earmark-catalogue > :is(div, details, header, section, h1) { margin-inline: auto; }
+:is(#em, .earmark-store) .earmark-top { display: grid; grid-template-columns: auto 1fr minmax(260px, 560px); gap: 14px 28px; align-items: center; margin-bottom: 28px; }
+:is(#em, .earmark-store) .earmark-heading { font-size: clamp(28px, 3.4vw, 40px); }
+:is(#em, .earmark-store) .earmark-nav ul { display: flex; flex-wrap: wrap; gap: 4px 22px; }
+:is(#em, .earmark-store) :is(.earmark-nav a, .earmark-nav a:visited) { display: block; padding: 8px 0 6px; border-bottom: 2px solid transparent; color: var(--earmark-muted); font-weight: 600; }
+:is(#em, .earmark-store) .earmark-nav a:hover { color: var(--earmark-text); }
+:is(#em, .earmark-store) .earmark-nav a[aria-current] { border-color: var(--earmark-accent); color: var(--earmark-text); }
+:is(#em, .earmark-store) .earmark-search { position: relative; grid-column: 3; display: flex; gap: 8px; }
+:is(#em, .earmark-store) .earmark-search > svg { position: absolute; left: 14px; top: 11px; width: 20px; height: 20px; color: var(--earmark-muted); }
+:is(#em, .earmark-store) .earmark-search input[type="search"] { flex: 1; width: 100%; min-width: 0; padding-inline-start: 42px; appearance: none; }
+:is(#em, .earmark-store) .earmark-filters > summary { display: none; }
+:is(#em, .earmark-store) .earmark-group > summary, :is(#em, .earmark-store) .earmark-numbers :is(legend, p > label) { padding: 0; color: var(--earmark-text); font-size: 15px; font-weight: 700; }
+:is(#em, .earmark-store) .earmark-group > summary { width: fit-content; margin-bottom: 6px; }
+:is(#em, .earmark-store) .earmark-toggles li { display: inline-block; }
+:is(#em, .earmark-store) :is(.earmark-toggles a, .earmark-toggles a:visited) { display: inline-block; margin: 0 2px 2px 0; padding: 3px 7px; border-radius: 6px; color: var(--earmark-muted); font-size: 15px; line-height: 1.4; }
+:is(#em, .earmark-store) .earmark-toggles a:hover { background: var(--earmark-soft); color: var(--earmark-text); }
+:is(#em, .earmark-store) .earmark-toggles a[aria-current] { background: var(--earmark-accent); color: var(--earmark-on-accent); font-weight: 600; }
+:is(#em, .earmark-store) .earmark-count { font-size: 12px; font-variant-numeric: tabular-nums; }
+:is(#em, .earmark-store) .earmark-more > summary { width: fit-content; padding: 4px 7px; color: var(--earmark-muted); font-size: 14px; }
+:is(#em, .earmark-store) .earmark-numbers label { font-size: 15px; color: var(--earmark-muted); }
+:is(#em, .earmark-store) .earmark-numbers legend { margin-bottom: 6px; }
+:is(#em, .earmark-store) .earmark-numbers fieldset { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+:is(#em, .earmark-store) .earmark-numbers fieldset label { display: inline-flex; align-items: center; margin: 0; }
+:is(#em, .earmark-store) .earmark-numbers input { width: 70px; margin-inline: 2px 6px; padding: 0 8px; background: var(--earmark-bg); }
+:is(#em, .earmark-store) .earmark-numbers p { margin-top: 16px; }
+:is(#em, .earmark-store) .earmark-numbers select { display: block; appearance: auto; width: 100%; margin-top: 6px; background: var(--earmark-bg); }
+:is(#em, .earmark-store).is-live .earmark-apply { display: none; }
+:is(#em, .earmark-store)[aria-busy] .earmark-results { opacity: .6; }
+:is(#em, .earmark-store) .earmark-main { min-width: 0; }
+:is(#em, .earmark-store) .earmark-results { scroll-margin-top: 20px; }
+:is(#em, .earmark-store) .earmark-row { margin-bottom: 36px; }
+:is(#em, .earmark-store) :is(.earmark-row-head, .earmark-results-head) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 14px; }
+:is(#em, .earmark-store) :is(.earmark-row-head, .earmark-results-head) h2 { font-size: 22px; }
+:is(#em, .earmark-store) .earmark-all { color: var(--earmark-muted); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
+:is(#em, .earmark-store) .earmark-total { display: inline-block; padding: 2px 9px; border-radius: 99px; background: var(--earmark-soft); color: var(--earmark-muted); font-size: 14px; font-weight: 600; line-height: 1.5; letter-spacing: 0; vertical-align: middle; }
+:is(#em, .earmark-store) .earmark-results-head .earmark-play-all { min-height: 38px; padding: 6px 14px 6px 10px; }
+:is(#em, .earmark-store) .earmark-sort { display: flex; margin-inline-start: auto; gap: 4px; }
+:is(#em, .earmark-store) :is(.earmark-sort a, .earmark-sort a:visited) { display: block; padding: 6px 11px; border-radius: var(--earmark-radius); color: var(--earmark-muted); font-size: 14px; }
+:is(#em, .earmark-store) .earmark-sort a:hover { color: var(--earmark-text); }
+:is(#em, .earmark-store) .earmark-sort a[aria-current] { background: var(--earmark-soft); color: var(--earmark-text); font-weight: 600; }
+:is(#em, .earmark-store) .earmark-chosen { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+:is(#em, .earmark-store) :is(.earmark-chosen a, .earmark-chosen a:visited) { display: block; padding: 5px 12px; border: 1px solid var(--earmark-edge); border-radius: 99px; font-size: 14px; }
+:is(#em, .earmark-store) .earmark-chosen a:hover { border-color: var(--earmark-text); }
+:is(#em, .earmark-store) .earmark-chosen a.earmark-clear { border-color: transparent; text-decoration: underline; text-underline-offset: 3px; }
+:is(#em, .earmark-store) .earmark-nothing { padding: 40px 20px; border-radius: var(--earmark-radius); background: var(--earmark-surface); text-align: center; }
+:is(#em, .earmark-store) .earmark-pages { margin-top: 24px; }
+:is(#em, .earmark-store) .earmark-pages ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+:is(#em, .earmark-store) .earmark-pages li { display: grid; place-items: center; min-width: 40px; height: 40px; }
+:is(#em, .earmark-store) :is(.earmark-pages a, .earmark-pages a:visited, .earmark-pages .current) { display: grid; place-items: center; min-width: 40px; height: 40px; padding: 0 10px; border-radius: var(--earmark-radius); background: var(--earmark-surface); }
+:is(#em, .earmark-store) :is(.earmark-pages a:hover, .earmark-pages a[aria-current], .earmark-pages .current) { background: var(--earmark-text); color: var(--earmark-bg); }
+
+/* Covers */
+:is(#em, .earmark-store) .earmark-covers { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 4 * 16px) / 5); gap: 16px; overflow-x: auto; scroll-snap-type: x proximity; padding: 3px; margin: -3px; scroll-padding: 3px; scrollbar-width: thin; scrollbar-color: var(--earmark-edge) transparent; }
+:is(#em, .earmark-store) .earmark-covers.is-grid { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 20px; overflow: visible; }
+:is(#em, .earmark-store) .earmark-album-card { min-width: 0; scroll-snap-align: start; }
+:is(#em, .earmark-store) .earmark-album-card a { display: flex; flex-direction: column; height: 100%; border-radius: var(--earmark-radius); background: var(--earmark-surface); overflow: hidden; }
+:is(#em, .earmark-store) .earmark-album-card .earmark-cover { border-radius: 0; }
+:is(#em, .earmark-store) .earmark-album-title { display: block; overflow: hidden; margin: 12px 14px 0; font-size: 17px; font-weight: 600; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+:is(#em, .earmark-store) .earmark-album-count { display: block; margin: 2px 14px 14px; color: var(--earmark-muted); font-size: 14px; }
+:is(#em, .earmark-store) .earmark-album-card a:hover .earmark-album-title { text-decoration: underline; text-underline-offset: 3px; }
+:is(#em, .earmark-store).earmark-archive .earmark-main > .earmark-heading { margin-bottom: 24px; }
+
+/* Album */
+:is(#em, .earmark-store) .earmark-hero { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: clamp(20px, 3.5vw, 48px); align-items: center; margin-bottom: 36px; }
+:is(#em, .earmark-store) .earmark-hero-text { display: grid; justify-items: start; gap: 12px; }
+:is(#em, .earmark-store) .earmark-hero :is(h1, h2) { font-size: clamp(32px, 5vw, 60px); line-height: 1.05; overflow-wrap: anywhere; }
+:is(#em, .earmark-store) .earmark-hero h2 a:hover { text-decoration: underline; text-decoration-thickness: 3px; }
+:is(#em, .earmark-store) .earmark-hero .earmark-cover { border-radius: var(--earmark-radius); }
+:is(#em, .earmark-store) :is(.earmark-kind, .earmark-facts) { color: var(--earmark-muted); font-size: 15px; }
+:is(#em, .earmark-store) .earmark-text { max-width: 62ch; font-size: 17px; line-height: 1.6; }
+:is(#em, .earmark-store) .earmark-text p + p { margin-top: .8em; }
+:is(#em, .earmark-store) .earmark-text a { text-decoration: underline; }
+:is(#em, .earmark-store) .earmark-album-filter { margin-bottom: 32px; padding: 14px 16px 16px; border-radius: var(--earmark-radius); background: var(--earmark-surface); }
+:is(#em, .earmark-store) .earmark-album-filter h2 { margin-bottom: 8px; color: var(--earmark-muted); font-size: 15px; letter-spacing: 0; }
+:is(#em, .earmark-store).earmark-album-page .earmark-row { margin: 48px auto 0; }
+:is(#em, .earmark-store) .is-numbered { counter-reset: earmark; }
+:is(#em, .earmark-store) .is-numbered > li { counter-increment: earmark; }
+:is(#em, .earmark-store) .is-numbered .earmark-track > .earmark-cover { display: none; }
+:is(#em, .earmark-store) .is-numbered .earmark-track::before { content: counter(earmark); grid-area: cover; color: var(--earmark-muted); font-variant-numeric: tabular-nums; text-align: center; }
+
+/* The bar at the bottom */
+html.earmark-has-bar { scroll-padding-bottom: 90px; }
+html.earmark-has-bar body { padding-bottom: 76px; }
+.earmark-bar-root { position: fixed; inset: auto 0 0; z-index: 9999; border-top: 1px solid var(--earmark-line); background: var(--earmark-surface); }
+:is(#em, .earmark-store) .earmark-bar { position: relative; display: grid; grid-template-columns: 48px minmax(8em, 1fr) auto minmax(0, 2.4fr) auto auto; gap: 14px; align-items: center; max-width: 1320px; margin: 0 auto; padding: 10px clamp(12px, 2vw, 24px); }
+:is(#em, .earmark-store) .earmark-bar :is(.earmark-names, .earmark-time, .earmark-play) { grid-area: auto; }
+:is(#em, .earmark-store) .earmark-steps { display: flex; align-items: center; gap: 4px; }
+:is(#em, .earmark-store) :is(.earmark-step, .earmark-step:hover, .earmark-step:focus, .earmark-queue-toggle, .earmark-queue-toggle:hover, .earmark-queue-toggle:focus) { display: grid; place-items: center; min-width: 40px; height: 40px; min-height: 0; margin: 0; padding: 0 8px; border: 0; border-radius: var(--earmark-radius); background: transparent; color: var(--earmark-text); font-size: 14px; white-space: nowrap; cursor: pointer; }
+:is(#em, .earmark-store) :is(.earmark-step, .earmark-queue-toggle):hover { background: var(--earmark-soft); }
+:is(#em, .earmark-store) .earmark-step:disabled { opacity: .35; cursor: default; }
+:is(#em, .earmark-store) .earmark-queue-toggle { border: 1px solid var(--earmark-edge); }
+:is(#em, .earmark-store) .earmark-seek { width: 100%; height: 24px; margin: 0; padding: 0; border: 0; background: transparent; appearance: none; cursor: pointer; }
+:is(#em, .earmark-store) .earmark-seek::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: linear-gradient(to right, var(--earmark-accent) var(--earmark-done, 0%), var(--earmark-bar) var(--earmark-done, 0%)); }
+:is(#em, .earmark-store) .earmark-seek::-webkit-slider-thumb { width: 15px; height: 15px; margin-top: -5px; border: 0; border-radius: 50%; background: var(--earmark-accent); appearance: none; }
+:is(#em, .earmark-store) .earmark-seek::-moz-range-track { height: 5px; border-radius: 3px; background: var(--earmark-bar); }
+:is(#em, .earmark-store) .earmark-seek::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--earmark-accent); }
+:is(#em, .earmark-store) .earmark-seek::-moz-range-thumb { width: 15px; height: 15px; border: 0; border-radius: 50%; background: var(--earmark-accent); }
+:is(#em, .earmark-store) .earmark-queue { position: absolute; right: clamp(12px, 2vw, 24px); bottom: 100%; width: min(360px, 92vw); max-height: 50vh; overflow-y: auto; margin-bottom: 1px; padding: 8px; border: 1px solid var(--earmark-line); border-bottom: 0; border-radius: var(--earmark-radius) var(--earmark-radius) 0 0; background: var(--earmark-surface); }
+:is(#em, .earmark-store) :is(.earmark-queue button, .earmark-queue button:hover, .earmark-queue button:focus) { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: var(--earmark-small); background: transparent; color: var(--earmark-text); font-size: 15px; font-weight: 400; text-align: start; cursor: pointer; }
+:is(#em, .earmark-store) .earmark-queue button:hover { background: var(--earmark-soft); }
+:is(#em, .earmark-store) .earmark-queue button[aria-current] { font-weight: 700; box-shadow: inset 3px 0 var(--earmark-accent); }
+
+/* Look "Catalogue": filters on the left */
+:is(#em, .earmark-store).earmark-look-catalogue .earmark-filters > div { padding: 18px; border-radius: var(--earmark-radius); background: var(--earmark-surface); }
+:is(#em, .earmark-store).earmark-look-catalogue .earmark-group + .earmark-group { margin-top: 22px; }
+:is(#em, .earmark-store).earmark-look-catalogue .earmark-search input[type="search"] { border-color: transparent; border-radius: 99px; background: var(--earmark-text); color: var(--earmark-bg); }
+:is(#em, .earmark-store).earmark-look-catalogue .earmark-search input::placeholder { color: color-mix(in srgb, var(--earmark-bg) 72%, var(--earmark-text)); }
+:is(#em, .earmark-store).earmark-look-catalogue .earmark-search > svg { color: var(--earmark-bg); z-index: 1; }
+:is(#em, .earmark-store).earmark-look-catalogue .earmark-search .earmark-button { border-radius: 99px; }
+
+/* Look "Beat store": white rows, filters above the list */
+:is(#em, .earmark-store).earmark-look-beats .earmark-playlist > li + li { margin-top: 6px; }
+:is(#em, .earmark-store).earmark-look-beats .earmark-track { padding-block: 7px; border: 1px solid var(--earmark-line); border-radius: var(--earmark-radius); }
+:is(#em, .earmark-store).earmark-look-beats .earmark-single .earmark-track { padding-block: 22px; background: var(--earmark-surface); }
+:is(#em, .earmark-store).earmark-look-beats .earmark-single .earmark-card { background: var(--earmark-bg); }
+:is(#em, .earmark-store).earmark-look-beats .earmark-licences > summary { top: 13px; }
+:is(#em, .earmark-store).earmark-look-beats .is-current { border-color: var(--earmark-accent); }
+:is(#em, .earmark-store).earmark-look-beats :is(.earmark-bpm, .earmark-key) { color: var(--earmark-text); font-weight: 600; }
+:is(#em, .earmark-store).earmark-look-beats .earmark-filters { margin-bottom: 28px; }
+:is(#em, .earmark-store).earmark-look-beats .earmark-filters > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px 28px; padding: 18px 20px; border: 1px solid var(--earmark-line); border-radius: var(--earmark-radius); background: var(--earmark-surface); }
+:is(#em, .earmark-store).earmark-look-beats :is(.earmark-toggles a, .earmark-toggles a:visited) { background: var(--earmark-bg); color: var(--earmark-text); }
+:is(#em, .earmark-store).earmark-look-beats .earmark-toggles a[aria-current] { background: var(--earmark-accent); color: var(--earmark-on-accent); }
+:is(#em, .earmark-store).earmark-look-beats .earmark-album-card a { border: 1px solid var(--earmark-line); }
+
+/* Look "Artist": large type, numbers, thin lines */
+.earmark-look-artist.earmark-catalogue { padding-block: 48px 80px; }
+:is(#em, .earmark-store).earmark-look-artist > .earmark-heading { max-width: 1320px; margin: 0 auto 32px; font-size: 17px; font-weight: 400; letter-spacing: 0; }
+:is(#em, .earmark-store).earmark-look-artist :is(h1, h2) { font-weight: 500; letter-spacing: -.02em; }
+:is(#em, .earmark-store).earmark-look-artist .earmark-hero { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); margin-bottom: 56px; }
+:is(#em, .earmark-store).earmark-look-artist .earmark-hero :is(h1, h2) { font-size: clamp(40px, 7.5vw, 104px); line-height: .98; }
+:is(#em, .earmark-store).earmark-look-artist .earmark-hero h2 a { color: inherit; }
+:is(#em, .earmark-store).earmark-look-artist .earmark-playlist > li + li { margin-top: 0; }
+:is(#em, .earmark-store).earmark-look-artist .earmark-track { padding: 12px 0; border-top: 1px solid var(--earmark-edge); border-radius: 0; background: transparent; }
+:is(#em, .earmark-store).earmark-look-artist .earmark-single .earmark-track { padding: 22px; border-top: 0; }
+:is(#em, .earmark-store).earmark-look-artist .earmark-playlist .earmark-title { font-size: 20px; font-weight: 500; }
+:is(#em, .earmark-store).earmark-look-artist .earmark-playlist :is(.earmark-bpm, .earmark-key, .earmark-tags) { display: none; }
+:is(#em, .earmark-store).earmark-look-artist .earmark-playlist .earmark-track { grid-template: "cover play names wave time buy" minmax(48px, auto) / 48px 44px minmax(9em, 1fr) minmax(0, 1fr) auto 164px; }
+:is(#em, .earmark-store).earmark-look-artist .earmark-playlist .earmark-track > audio { grid-column: 4 / 5; }
+:is(#em, .earmark-store).earmark-look-artist .earmark-licences > summary { top: 18px; right: 0; border-color: var(--earmark-text); background: transparent; color: var(--earmark-text); }
+:is(#em, .earmark-store).earmark-look-artist .earmark-licences > summary:hover, :is(#em, .earmark-store).earmark-look-artist .earmark-licences[open] > summary { background: var(--earmark-text); color: var(--earmark-bg); }
+:is(#em, .earmark-store).earmark-look-artist .earmark-card { background: var(--earmark-surface); }
+:is(#em, .earmark-store).earmark-look-artist :is(.earmark-row, .earmark-results) { margin-top: 64px; }
+:is(#em, .earmark-store).earmark-look-artist .earmark-hero + .earmark-playlist { margin-bottom: 0; }
+:is(#em, .earmark-store).earmark-look-artist .earmark-album-card a { background: transparent; }
+:is(#em, .earmark-store).earmark-look-artist .earmark-album-title { margin-inline: 0; font-weight: 500; }
+:is(#em, .earmark-store).earmark-look-artist .earmark-album-count { margin-inline: 0; }
+:is(#em, .earmark-store).earmark-look-artist .earmark-sort { display: none; }
+
+/* Width of the page or column the store stands in, not of the window */
+@container earmark-list (min-width: 1080px) {
+	:is(#em, .earmark-store) .earmark-playlist .earmark-track { grid-template: "cover play names tags wave bpm key time buy" minmax(48px, auto) / 48px 44px minmax(9em, 1fr) minmax(0, 1fr) minmax(0, 1fr) 62px 68px auto 164px; }
+	:is(#em, .earmark-store) .earmark-playlist .earmark-tags { display: block; }
+}
+@container earmark-list (max-width: 780px) {
+	:is(#em, .earmark-store) .earmark-playlist .earmark-track, :is(#em, .earmark-store).earmark-look-artist .earmark-playlist .earmark-track { grid-template: "cover play names time" 48px "wave wave wave wave" auto "bpm key . ." 38px / 48px 44px minmax(0, 1fr) auto; gap: 8px 12px; padding: 12px; }
+	:is(#em, .earmark-store).earmark-look-artist .earmark-playlist .earmark-track { padding-inline: 0; }
+	:is(#em, .earmark-store) .earmark-playlist .earmark-track > audio, :is(#em, .earmark-store).earmark-look-artist .earmark-playlist .earmark-track > audio { grid-area: wave; }
+	:is(#em, .earmark-store) .earmark-playlist .earmark-time { min-width: 0; }
+	:is(#em, .earmark-store) .earmark-playlist .earmark-wave { height: 36px; }
+	:is(#em, .earmark-store) .earmark-playlist :is(.earmark-bpm, .earmark-key) { align-self: center; }
+	:is(#em, .earmark-store) .earmark-playlist .earmark-bpm { grid-column: 1 / 3; }
+	:is(#em, .earmark-store) .earmark-playlist .earmark-key { grid-column: 3 / 4; margin-inline-start: -34px; }
+	:is(#em, .earmark-store) .is-numbered .earmark-key { margin-inline-start: -10px; }
+	:is(#em, .earmark-store) .earmark-playlist .earmark-licences { grid-row: 4; margin-top: -8px; }
+	:is(#em, .earmark-store) .earmark-playlist .earmark-licences > summary, :is(#em, .earmark-store).earmark-look-beats .earmark-licences > summary, :is(#em, .earmark-store).earmark-look-artist .earmark-licences > summary { top: calc(12px + 48px + 8px + 36px + 8px); right: 12px; width: auto; padding: 0 14px; }
+	:is(#em, .earmark-store).earmark-look-artist .earmark-licences > summary { right: 0; }
+	:is(#em, .earmark-store) .is-numbered .earmark-track { grid-template-columns: 24px 44px minmax(0, 1fr) auto; }
+	:is(#em, .earmark-store) .is-numbered .earmark-track .earmark-bpm { grid-column: 1 / 3; }
+}
+@container earmark-list (max-width: 420px) {
+	:is(#em, .earmark-store) .earmark-single .earmark-track { grid-template: "play names names time" auto "wave wave wave wave" auto "bpm key . ." auto "tags tags tags tags" auto / 56px auto minmax(0, 1fr) auto; padding: 16px; }
+}
+@container earmark-page (min-width: 900px) {
+	:is(#em, .earmark-store).earmark-look-catalogue.has-filters .earmark-layout { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 32px; align-items: start; }
+}
+@container earmark-page (max-width: 899px) {
+	:is(#em, .earmark-store) .earmark-top { grid-template-columns: 1fr auto; }
+	:is(#em, .earmark-store) .earmark-search { grid-column: 1 / -1; }
+	:is(#em, .earmark-store) .earmark-nav { justify-self: start; }
+	:is(#em, .earmark-store) .earmark-filters { margin-bottom: 24px; }
+	:is(#em, .earmark-store) .earmark-filters > summary { display: flex; align-items: center; width: fit-content; min-height: 42px; margin-bottom: 10px; padding: 0 16px; border: 1px solid var(--earmark-edge); border-radius: var(--earmark-radius); font-weight: 600; }
+	:is(#em, .earmark-store) .earmark-covers { grid-auto-columns: min(42%, 220px); }
+	:is(#em, .earmark-store) .earmark-hero { gap: 24px; }
+}
+@container earmark-page (max-width: 640px) {
+	:is(#em, .earmark-store) .earmark-hero, :is(#em, .earmark-store).earmark-look-artist .earmark-hero { grid-template-columns: 1fr; }
+	:is(#em, .earmark-store) .earmark-search .earmark-button { padding-inline: 14px; }
+	:is(#em, .earmark-store) .earmark-covers.is-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+	:is(#em, .earmark-store) .earmark-covers { gap: 12px; }
+	:is(#em, .earmark-store) .earmark-sort { width: 100%; margin: 0; }
+}
+@media (max-width: 720px) {
+	:is(#em, .earmark-store) .earmark-bar { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 6px 10px; padding-block: 6px 8px; }
+	:is(#em, .earmark-store) .earmark-bar .earmark-cover { width: 44px; }
+	:is(#em, .earmark-store) .earmark-bar :is(.earmark-time, .earmark-queue-toggle) { display: none; }
+	:is(#em, .earmark-store) .earmark-bar .earmark-seek { grid-column: 1 / -1; height: 16px; }
+	html.earmark-has-bar body { padding-bottom: 92px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+	:is(#em, .earmark-store) .earmark-results { transition: opacity .15s; }
+}
+
+/* The order page and mails stay with the theme's colours. */
+.earmark-order { --earmark-line: color-mix(in srgb, currentcolor 22%, transparent); margin: 0 0 2em; }
+.earmark-order * { box-sizing: border-box; }
 .earmark-order ul { margin: 0; padding: 0; list-style: none; }
-.earmark-order li { margin: 0 0 12px; padding: 16px; border: 1px solid var(--earmark-line); background: var(--earmark-surface); border-radius: var(--earmark-radius); }
+.earmark-order li { margin: 0 0 12px; padding: 16px; border: 1px solid var(--earmark-line); border-radius: 8px; }
 .earmark-order p { margin: 10px 0 0; }
 .earmark-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
 .earmark-licence-name, .earmark-credit { font-size: .9em; }
-
-@media (max-width: 640px) {
-	.earmark-track { grid-template-columns: 48px minmax(0, 1fr) auto; }
-	.earmark-wave { grid-column: 1 / -1; grid-row: 2; }
-	.earmark-licences { margin-left: 0; }
-}

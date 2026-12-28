@@ -35,6 +35,16 @@ class Admin {
 		add_menu_page( __( 'Earmark', 'earmark-store' ), __( 'Earmark', 'earmark-store' ), self::CAPABILITY, self::PAGE, array( __CLASS__, 'page' ), 'dashicons-format-audio', 56 );
 		add_submenu_page( self::PAGE, __( 'Setup', 'earmark-store' ), __( 'Setup', 'earmark-store' ), self::CAPABILITY, self::PAGE, array( __CLASS__, 'page' ) );
 		add_submenu_page( self::PAGE, __( 'Add track', 'earmark-store' ), __( 'Add track', 'earmark-store' ), 'edit_products', 'post-new.php?post_type=product&earmark_track=1' );
+		if ( Modules::is_on( 'albums' ) ) {
+			add_submenu_page( self::PAGE, __( 'Albums', 'earmark-store' ), __( 'Albums', 'earmark-store' ), 'edit_products', 'edit.php?post_type=' . Albums::TYPE );
+		}
+		if ( Modules::is_on( 'ai' ) ) {
+			$waiting = Analysis::count( 'ready' );
+			$title   = __( 'Tag suggestions', 'earmark-store' );
+			add_submenu_page( self::PAGE, $title, esc_html( $title ) . ( $waiting ? ' <span class="awaiting-mod">' . $waiting . '</span>' : '' ), 'edit_others_products', Analysis::PAGE, array( Analysis::class, 'page' ) );
+		}
+		add_submenu_page( self::PAGE, __( 'Look', 'earmark-store' ), __( 'Look', 'earmark-store' ), self::CAPABILITY, Looks::PAGE, array( Looks::class, 'page' ) );
+		add_submenu_page( self::PAGE, __( 'Modules', 'earmark-store' ), __( 'Modules', 'earmark-store' ), self::CAPABILITY, Modules::PAGE, array( Modules::class, 'page' ) );
 	}
 
 	/**
@@ -59,7 +69,7 @@ class Admin {
 	 */
 	public static function assets() {
 		$screen = get_current_screen();
-		$ours   = $screen && ( 'toplevel_page_' . self::PAGE === $screen->id || in_array( $screen->id, array( 'product', 'edit-product', 'shop_order', 'woocommerce_page_wc-orders' ), true ) );
+		$ours   = $screen && ( 'toplevel_page_' . self::PAGE === $screen->id || preg_match( '/_page_earmark-(modules|look|suggestions)$/D', $screen->id ) || in_array( $screen->id, array( 'product', 'edit-product', Albums::TYPE, 'shop_order', 'woocommerce_page_wc-orders' ), true ) );
 		if ( $ours ) {
 			wp_enqueue_style( 'earmark-store-admin', plugins_url( 'assets/admin.css', EARMARK_STORE_FILE ), array(), EARMARK_STORE_VERSION );
 		}
@@ -132,6 +142,12 @@ class Admin {
 		<div class="wrap earmark-setup">
 			<h1><?php esc_html_e( 'Earmark: sell your music', 'earmark-store' ); ?></h1>
 			<?php self::problems(); ?>
+			<?php
+			$waiting = (bool) Plan::waiting();
+			if ( $waiting ) {
+				Plan::section();
+			}
+			?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="earmark_save_setup">
 				<?php wp_nonce_field( 'earmark_save_setup' ); ?>
@@ -190,7 +206,7 @@ class Admin {
 					<p class="description"><?php esc_html_e( 'You can add your own licences on the earmark website. They appear here after “Save”.', 'earmark-store' ); ?></p>
 				</section>
 
-				<section>
+				<section id="earmark-buyers">
 					<h2><?php esc_html_e( '4. What buyers get', 'earmark-store' ); ?></h2>
 					<p>
 						<label for="earmark-format"><?php esc_html_e( 'File format', 'earmark-store' ); ?></label>
@@ -200,10 +216,12 @@ class Admin {
 						</select>
 						<span class="description"><?php esc_html_e( 'Applies to files marked from now on.', 'earmark-store' ); ?></span>
 					</p>
+					<?php if ( Modules::is_on( 'purchase_ids' ) ) : ?>
 					<p>
 						<label><input type="checkbox" name="personal" value="1" <?php checked( $settings['personal'] ); ?>> <strong><?php esc_html_e( 'Give every buyer a personal copy', 'earmark-store' ); ?></strong></label><br>
 						<span class="description"><?php esc_html_e( 'Off: all buyers of a track get the same file, right after payment. On: each buyer gets a file with its own ID, so you can tell which copy turned up somewhere. The buyer waits a few minutes for it. earmark never learns who the buyer is.', 'earmark-store' ); ?></span>
 					</p>
+					<?php endif; ?>
 				</section>
 
 				<section>
@@ -215,7 +233,7 @@ class Admin {
 							<code class="earmark-path"><?php echo esc_html( Storage::folder() ); ?></code></p>
 					<?php endif; ?>
 					<p>
-						<label><input type="checkbox" name="delete_on_remove" value="1" <?php checked( $settings['delete_on_remove'] ); ?>> <?php esc_html_e( 'If I delete this plugin, also delete all original audio, buyers’ files and sales data.', 'earmark-store' ); ?></label><br>
+						<label><input type="checkbox" name="delete_on_remove" value="1" <?php checked( $settings['delete_on_remove'] ); ?>> <?php esc_html_e( 'If I delete this plugin, also delete all original audio, buyers’ files, sales data, albums and tags.', 'earmark-store' ); ?></label><br>
 						<span class="description"><?php esc_html_e( 'If this is off, they stay on the server and are found again when you reinstall the plugin.', 'earmark-store' ); ?></span>
 					</p>
 				</section>
@@ -225,13 +243,25 @@ class Admin {
 					<a class="button" href="<?php echo esc_url( admin_url( 'post-new.php?post_type=product&earmark_track=1' ) ); ?>"><?php esc_html_e( 'Add a track', 'earmark-store' ); ?></a>
 				</p>
 			</form>
+			<?php
+			if ( ! $waiting ) {
+				Plan::section();
+			}
+			?>
 			<section>
-				<h2><?php esc_html_e( 'Show the player on a page', 'earmark-store' ); ?></h2>
+				<h2><?php esc_html_e( 'Show your music', 'earmark-store' ); ?></h2>
+				<p>
+					<?php if ( Catalogue::page_url() ) : ?>
+						<a class="button" href="<?php echo esc_url( Catalogue::page_url() ); ?>"><?php esc_html_e( 'Open your music page', 'earmark-store' ); ?></a>
+					<?php else : ?>
+						<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=' . Looks::PAGE ) ); ?>"><?php esc_html_e( 'Create your music page', 'earmark-store' ); ?></a>
+					<?php endif; ?>
+				</p>
 				<p>
 					<?php
 					echo wp_kses(
 						/* translators: %s: shortcode */
-						sprintf( __( 'Add the block “Earmark player” to any page, or use the shortcode %s. It shows your newest tracks as a playlist.', 'earmark-store' ), '<code>[earmark_player]</code>' ),
+						sprintf( __( 'To show some tracks on another page, add the block “Earmark player” or use the shortcode %s.', 'earmark-store' ), '<code>[earmark_player]</code>' ),
 						array( 'code' => array() )
 					);
 					?>
@@ -368,12 +398,14 @@ class Admin {
 			}
 		}
 		list( $prices, , $problems ) = self::read_licence_table();
+		if ( Modules::is_on( 'purchase_ids' ) ) { // Otherwise the box is not on the page.
+			Settings::save( array( 'personal' => ! empty( $_POST['personal'] ) ) );
+		}
 		Settings::save(
 			array(
 				'artist'           => isset( $_POST['artist'] ) ? mb_substr( sanitize_text_field( wp_unslash( $_POST['artist'] ) ), 0, 200 ) : '',
 				'contact'          => isset( $_POST['contact'] ) ? mb_substr( sanitize_text_field( wp_unslash( $_POST['contact'] ) ), 0, 300 ) : '',
 				'format'           => isset( $_POST['format'] ) && 'flac' === $_POST['format'] ? 'flac' : 'wav',
-				'personal'         => ! empty( $_POST['personal'] ),
 				'licences'         => $prices,
 				'delete_on_remove' => ! empty( $_POST['delete_on_remove'] ),
 			)
@@ -395,11 +427,13 @@ class Admin {
 	 */
 	private static function test() {
 		$result = Api::test();
+		Plan::get( true );
 		if ( is_wp_error( $result ) ) {
 			delete_option( 'earmark_store_tested' );
 			self::flash( $result->get_error_message(), 'error' );
 		} else {
 			update_option( 'earmark_store_tested', array( 'key' => wp_hash( Settings::key() ) ), false );
+			Plan::resume();
 			self::flash( __( 'The connection to earmark works.', 'earmark-store' ) );
 		}
 		$folder = Storage::check( true );

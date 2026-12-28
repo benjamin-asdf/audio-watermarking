@@ -1,0 +1,46 @@
+{
+  "albums": [
+    {"id": "tide", "title": "Low Tide", "text": "Ten nights by the North Sea, one felt piano and a tape machine that never ran straight. Made for scenes in which nobody says what they think.", "art": "tide"},
+    {"id": "grid", "title": "Grid City", "text": "Synths, drum machines and wet asphalt. Every track opens with eight bars you can cut to.", "art": "grid"},
+    {"id": "ember", "title": "Ember", "text": "Orchestral builds from a whisper to the full brass section. Written for trailers, stems on request.", "art": "ember"},
+    {"id": "attic", "title": "Attic Tapes", "text": "Dusty loops recorded under the roof between midnight and three.", "art": "attic"},
+    {"id": "meadow", "title": "Meadow Lines", "text": "Acoustic guitar, brushes and open windows.", "art": "meadow"},
+    {"id": "orbit", "title": "Slow Orbit", "text": "Long ambient pieces without a beat, for documentaries and exhibitions.", "art": "orbit"}
+  ],
+  "playlists": [
+    {"title": "Under a voice-over", "text": "Nothing here fights with a speaker.", "art": "voice", "pick": ["calm"]},
+    {"title": "Faster than 120", "text": "Cuts, sport, product launches.", "art": "fast", "pick": ["energetic"]}
+  ],
+  "tracks": [
+    ["tide", "Harbour Before Six", 72, "D minor", "Ambient,Cinematic", "Calm,Melancholic", "Piano,Strings", "sparse,intro", 164],
+    ["tide", "Salt on the Window", 68, "F major", "Ambient", "Calm,Hopeful", "Piano", "sparse,documentary", 141],
+    ["tide", "What the Tide Took", 80, "A minor", "Cinematic", "Melancholic", "Piano,Cello", "slow build", 198],
+    ["tide", "Letters to Borkum", 76, "C major", "Folk,Ambient", "Dreamy,Calm", "Piano,Acoustic guitar", "documentary", 172],
+    ["tide", "Lighthouse, Unmanned", 62, "Eb minor", "Ambient", "Mysterious", "Piano,Synthesizer", "drone", 233],
+    ["grid", "Night Bus 128", 128, "F# minor", "Synthwave,Electronic", "Energetic,Dark", "Synthesizer,Drum machine", "driving,night", 187],
+    ["grid", "Neon Receipt", 118, "E minor", "Synthwave", "Energetic", "Synthesizer,Bass", "retro,driving", 204],
+    ["grid", "Underpass", 140, "G minor", "Trap,Electronic", "Dark,Tense", "Drum machine,Bass", "urban,night", 152],
+    ["grid", "Rooftop Exit", 124, "A minor", "House,Electronic", "Uplifting,Energetic", "Synthesizer,Drums", "launch,driving", 215],
+    ["grid", "Signal Lost on Line 4", 132, "C# minor", "Electronic", "Tense,Dark", "Synthesizer", "glitch", 176],
+    ["grid", "Last Arcade", 110, "Bb major", "Synthwave", "Happy,Dreamy", "Synthesizer,Electric guitar", "retro", 193],
+    ["ember", "First Spark", 90, "D minor", "Orchestral,Cinematic", "Hopeful,Tense", "Strings,Drums", "trailer,slow build", 128],
+    ["ember", "The Long Climb", 100, "G minor", "Orchestral,Cinematic", "Uplifting,Tense", "Strings,Choir", "trailer,epic", 156],
+    ["ember", "Iron Weather", 140, "C minor", "Orchestral,Cinematic", "Dark,Energetic", "Drums,Choir", "trailer,epic,percussion", 139],
+    ["ember", "Ash and Laurel", 84, "F minor", "Orchestral", "Melancholic,Hopeful", "Cello,Violin", "drama", 201],
+    ["ember", "Crown of Smoke", 150, "E minor", "Cinematic", "Dark,Tense", "Drums,Strings", "trailer,percussion", 118],
+    ["attic", "Cassette Coffee", 82, "Eb major", "Lofi,Hip hop", "Calm,Happy", "Piano,Drums", "study,loop", 134],
+    ["attic", "Moth Lamp", 76, "B minor", "Lofi,Hip hop", "Dreamy,Melancholic", "Electric guitar,Drums", "study,night", 127],
+    ["attic", "Two Rooms Up", 88, "G major", "Lofi,Jazz", "Calm", "Piano,Bass", "loop", 145],
+    ["attic", "Rain Delay", 74, "D minor", "Lofi", "Melancholic,Calm", "Piano,Drum machine", "study,rain", 158],
+    ["attic", "Borrowed Keys", 92, "A major", "Jazz,Hip hop", "Happy", "Piano,Bass,Drums", "loop,warm", 131],
+    ["meadow", "Bicycle Weather", 116, "G major", "Folk", "Happy,Uplifting", "Acoustic guitar", "travel,warm", 147],
+    ["meadow", "Barley Road", 104, "D major", "Folk", "Hopeful,Happy", "Acoustic guitar,Violin", "travel", 183],
+    ["meadow", "Gate Left Open", 96, "C major", "Folk", "Calm,Hopeful", "Acoustic guitar,Bass", "warm,documentary", 169],
+    ["meadow", "Swallows, Returning", 122, "E major", "Folk,Cinematic", "Uplifting", "Acoustic guitar,Strings", "slow build,travel", 206],
+    ["orbit", "Perihelion", 0, "A minor", "Ambient", "Mysterious,Calm", "Synthesizer", "drone,space", 312],
+    ["orbit", "Dust Ring", 0, "F# minor", "Ambient,Electronic", "Dark,Mysterious", "Synthesizer,Cello", "drone,space", 287],
+    ["orbit", "A Quiet Transit", 60, "C major", "Ambient", "Dreamy,Calm", "Synthesizer,Choir", "documentary,space", 264],
+    ["orbit", "Station Keeping", 64, "Bb minor", "Ambient,Cinematic", "Tense", "Synthesizer,Strings", "drone", 241],
+    ["", "Handbrake", 174, "E minor", "Rock,Electronic", "Energetic", "Electric guitar,Drums", "driving,sport", 124]
+  ]
+}
