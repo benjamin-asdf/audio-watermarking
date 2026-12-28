@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-28T10:00:58+00:00\n"
+"POT-Creation-Date: 2026-12-28T10:16:50+00:00\n"
 "Project-Id-Version: Earmark Store 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/earmark-store\n"
 "X-Domain: earmark-store\n"
@@ -40,7 +40,7 @@ msgid "https://benjamin-schwerdtner.de/"
 msgstr ""
 
 #: includes/class-admin.php:35
-#: includes/class-track-editor.php:436
+#: includes/class-track-editor.php:439
 msgid "Earmark"
 msgstr ""
 
@@ -226,7 +226,7 @@ msgid "The list of licences could not be loaded from earmark. Please reload this
 msgstr ""
 
 #: includes/class-admin.php:256
-#: includes/class-sales.php:587
+#: includes/class-sales.php:588
 #: includes/class-track.php:391
 msgid "Licence"
 msgstr ""
@@ -268,12 +268,12 @@ msgid "Order %s"
 msgstr ""
 
 #: includes/class-admin.php:346
-#: includes/class-track-editor.php:164
+#: includes/class-track-editor.php:167
 msgid "Try again"
 msgstr ""
 
 #: includes/class-admin.php:359
-#: includes/class-sales.php:678
+#: includes/class-sales.php:679
 msgid "You are not allowed to do this."
 msgstr ""
 
@@ -292,7 +292,7 @@ msgstr ""
 #: includes/class-api.php:120
 #: includes/class-licences.php:102
 #: includes/class-storage.php:126
-#: includes/class-track-editor.php:346
+#: includes/class-track-editor.php:349
 msgid "The private folder cannot be written to."
 msgstr ""
 
@@ -661,71 +661,72 @@ msgstr ""
 msgid "Please credit it like this:"
 msgstr ""
 
-#: includes/class-sales.php:511
+#. translators: 1: licence name, 2: version number
+#: includes/class-sales.php:508
 #, php-format
 msgid "Licence: %1$s (version %2$d)"
 msgstr ""
 
-#: includes/class-sales.php:514
-#: includes/class-sales.php:562
+#: includes/class-sales.php:515
+#: includes/class-sales.php:563
 msgid "Your music"
 msgstr ""
 
-#: includes/class-sales.php:559
+#: includes/class-sales.php:560
 msgid "Track:"
 msgstr ""
 
-#: includes/class-sales.php:560
+#: includes/class-sales.php:561
 msgid "Licence:"
 msgstr ""
 
-#: includes/class-sales.php:587
+#: includes/class-sales.php:588
 msgid "Track"
 msgstr ""
 
-#: includes/class-sales.php:618
+#: includes/class-sales.php:619
 msgid "The buyer’s file is being prepared"
 msgstr ""
 
-#: includes/class-sales.php:619
+#: includes/class-sales.php:620
 msgid "Delivered"
 msgstr ""
 
-#: includes/class-sales.php:620
+#: includes/class-sales.php:621
 msgid "Not delivered: needs your attention"
 msgstr ""
 
-#: includes/class-sales.php:621
+#: includes/class-sales.php:622
 msgid "Not delivered: the track had already been sold exclusively. Please refund this item"
 msgstr ""
 
-#: includes/class-sales.php:622
+#: includes/class-sales.php:623
 msgid "Refunded: licence and download revoked"
 msgstr ""
 
-#: includes/class-sales.php:626
+#: includes/class-sales.php:627
 msgid "Refunded: download closed, the purchase ID is being revoked"
 msgstr ""
 
 #. translators: 1: licence name, 2: version number
-#: includes/class-sales.php:646
+#: includes/class-sales.php:647
 #, php-format
 msgid "Licence %1$s, version %2$d"
 msgstr ""
 
-#: includes/class-sales.php:648
+#: includes/class-sales.php:649
 msgid "Buyer ID sent to earmark:"
 msgstr ""
 
-#: includes/class-sales.php:650
+#: includes/class-sales.php:651
 msgid "Purchase ID in the buyer’s file:"
 msgstr ""
 
-#: includes/class-sales.php:653
+#: includes/class-sales.php:654
 msgid "Track ID in the file:"
 msgstr ""
 
-#: includes/class-sales.php:657
+#: includes/class-sales.php:658
 msgid "Try again now"
 msgstr ""
 
@@ -793,142 +794,143 @@ msgstr ""
 msgid "Your track is being marked. You can close this page; it can be bought as soon as this is done."
 msgstr ""
 
-#: includes/class-track-editor.php:111
+#. translators: %s: error
+#: includes/class-track-editor.php:112
 #, php-format
 msgid "The last attempt failed (%s) and is repeated automatically."
 msgstr ""
 
-#: includes/class-track-editor.php:115
+#: includes/class-track-editor.php:118
 msgid "Save the product to start marking."
 msgstr ""
 
-#: includes/class-track-editor.php:147
+#: includes/class-track-editor.php:150
 msgid "First connect your shop to earmark."
 msgstr ""
 
-#: includes/class-track-editor.php:147
+#: includes/class-track-editor.php:150
 msgid "Go to the setup page"
 msgstr ""
 
-#: includes/class-track-editor.php:157
+#: includes/class-track-editor.php:160
 msgid "Is this product a track? Choose its audio file here to sell it with licences."
 msgstr ""
 
-#: includes/class-track-editor.php:160
+#: includes/class-track-editor.php:163
 msgid "Audio file"
 msgstr ""
 
-#: includes/class-track-editor.php:168
+#: includes/class-track-editor.php:171
 msgid "Replace the audio file"
 msgstr ""
 
-#: includes/class-track-editor.php:168
+#: includes/class-track-editor.php:171
 msgid "Choose the original in full quality"
 msgstr ""
 
-#: includes/class-track-editor.php:171
+#: includes/class-track-editor.php:174
 msgid "WAV, FLAC or AIFF, up to 300 MB. MP3 works too, with lower quality. The original stays private; visitors only hear a marked preview."
 msgstr ""
 
-#: includes/class-track-editor.php:177
+#: includes/class-track-editor.php:180
 msgid "Licences"
 msgstr ""
 
-#: includes/class-track-editor.php:180
+#: includes/class-track-editor.php:183
 msgid "Details"
 msgstr ""
 
-#: includes/class-track-editor.php:181
+#: includes/class-track-editor.php:184
 msgid "The product name above is the title of the track."
 msgstr ""
 
-#: includes/class-track-editor.php:183
+#: includes/class-track-editor.php:186
 msgid "Artist"
 msgstr ""
 
-#: includes/class-track-editor.php:187
+#: includes/class-track-editor.php:190
 msgid "ISRC (optional)"
 msgstr ""
 
-#: includes/class-track-editor.php:191
+#: includes/class-track-editor.php:194
 msgid "Personal copy for every buyer"
 msgstr ""
 
-#: includes/class-track-editor.php:193
+#: includes/class-track-editor.php:196
 msgid "As in the setup (on)"
 msgstr ""
 
-#: includes/class-track-editor.php:193
+#: includes/class-track-editor.php:196
 msgid "As in the setup (off)"
 msgstr ""
 
-#: includes/class-track-editor.php:194
+#: includes/class-track-editor.php:197
 msgid "On for this track"
 msgstr ""
 
-#: includes/class-track-editor.php:195
+#: includes/class-track-editor.php:198
 msgid "Off for this track"
 msgstr ""
 
 #. translators: %s: ID
-#: includes/class-track-editor.php:202
+#: includes/class-track-editor.php:205
 #, php-format
 msgid "earmark ID: %s"
 msgstr ""
 
-#: includes/class-track-editor.php:229
+#: includes/class-track-editor.php:232
 msgid "The ISRC was not saved: it has 12 characters, for example DEABC2600001."
 msgstr ""
 
-#: includes/class-track-editor.php:249
+#: includes/class-track-editor.php:252
 msgid "Choose at least one licence with a price, otherwise the track cannot be bought."
 msgstr ""
 
-#: includes/class-track-editor.php:330
+#: includes/class-track-editor.php:333
 msgid "Please choose a WAV, FLAC, AIFF or MP3 file."
 msgstr ""
 
-#: includes/class-track-editor.php:333
+#: includes/class-track-editor.php:336
 msgid "The file is empty or larger than 300 MB."
 msgstr ""
 
-#: includes/class-track-editor.php:341
+#: includes/class-track-editor.php:344
 msgid "There is not enough free space on your web server."
 msgstr ""
 
-#: includes/class-track-editor.php:373
+#: includes/class-track-editor.php:376
 msgid "This upload has expired. Please choose the file again."
 msgstr ""
 
-#: includes/class-track-editor.php:381
+#: includes/class-track-editor.php:384
 msgid "The upload does not match the file."
 msgstr ""
 
-#: includes/class-track-editor.php:386
+#: includes/class-track-editor.php:389
 msgid "This is not a WAV, FLAC, AIFF or MP3 file, whatever its name says."
 msgstr ""
 
-#: includes/class-track-editor.php:394
+#: includes/class-track-editor.php:397
 msgid "The file could not be saved. Is the disk of your web server full?"
 msgstr ""
 
-#: includes/class-track-editor.php:452
+#: includes/class-track-editor.php:455
 msgid "Not saved yet"
 msgstr ""
 
-#: includes/class-track-editor.php:453
+#: includes/class-track-editor.php:456
 msgid "Being marked"
 msgstr ""
 
-#: includes/class-track-editor.php:454
+#: includes/class-track-editor.php:457
 msgid "Ready"
 msgstr ""
 
-#: includes/class-track-editor.php:455
+#: includes/class-track-editor.php:458
 msgid "Problem"
 msgstr ""
 
-#: includes/class-track-editor.php:459
+#: includes/class-track-editor.php:462
 msgid "Sold exclusively"
 msgstr ""
 

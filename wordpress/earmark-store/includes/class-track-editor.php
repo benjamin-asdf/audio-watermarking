@@ -106,9 +106,12 @@ class Track_Editor {
 			case 'ready':
 				return __( 'Marked and ready for sale.', 'earmark-store' );
 			case 'marking':
-				return __( 'Your track is being marked. You can close this page; it can be bought as soon as this is done.', 'earmark-store' )
+				$text = __( 'Your track is being marked. You can close this page; it can be bought as soon as this is done.', 'earmark-store' );
+				if ( $track['error'] ) {
 					/* translators: %s: error */
-					. ( $track['error'] ? ' ' . sprintf( __( 'The last attempt failed (%s) and is repeated automatically.', 'earmark-store' ), $track['error'] ) : '' );
+					$text .= ' ' . sprintf( __( 'The last attempt failed (%s) and is repeated automatically.', 'earmark-store' ), $track['error'] );
+				}
+				return $text;
 			case 'failed':
 				return $track['error'];
 			default:

@@ -37,11 +37,12 @@
 				canvas.width = Math.round( width * ratio );
 				canvas.height = Math.round( height * ratio );
 			}
-			var style = window.getComputedStyle( wave );
+			var played = window.getComputedStyle( canvas ).color;
+			var open = window.getComputedStyle( wave ).caretColor;
 			var c = canvas.getContext( '2d' );
 			var bars = Math.max( 1, Math.min( peaks.length || 1, Math.floor( width / 3 ) ) );
 			var step = width / bars;
-			var played = duration() ? position() / duration() : 0;
+			var share = duration() ? position() / duration() : 0;
 			c.setTransform( ratio, 0, 0, ratio, 0, 0 );
 			c.clearRect( 0, 0, width, height );
 			for ( var i = 0; i < bars; i++ ) {
@@ -49,7 +50,7 @@
 				var to = Math.max( from + 1, Math.floor( ( i + 1 ) * peaks.length / bars ) );
 				var peak = Math.max.apply( null, peaks.slice( from, to ).concat( 0 ) );
 				var h = Math.max( 2, peak / 100 * height );
-				c.fillStyle = ( i + 0.5 ) / bars <= played ? style.getPropertyValue( '--earmark-accent' ) : style.getPropertyValue( '--earmark-bar' );
+				c.fillStyle = ( i + 0.5 ) / bars <= share ? played : open;
 				c.fillRect( i * step, ( height - h ) / 2, Math.max( 1, step - 1 ), h );
 			}
 		}

@@ -40,8 +40,11 @@ if ! ./wp.sh plugin is-active earmark-store 2>/dev/null; then
   ./wp.sh rewrite structure '/%postname%/' --quiet
   ./wp.sh plugin is-installed woocommerce || ./wp.sh plugin install woocommerce --quiet
   ./wp.sh plugin activate woocommerce --quiet
-  ./wp.sh eval 'WC_Install::check_version(); WC_Install::newly_installed();' ## Finishes its own setup first.
-  ./wp.sh eval-file /tests/setup-shop.php
-  ./wp.sh plugin activate earmark-store --quiet
+  ## Right after its activation WooCommerce ends some WP-CLI runs early and silently, so both steps
+  ## are repeated until their effect is there.
+  configured() { ./wp.sh eval-file /tests/setup-shop.php && [ "$(./wp.sh option get woocommerce_currency)" = EUR ]; }
+  activated() { ./wp.sh plugin activate earmark-store && ./wp.sh plugin is-active earmark-store; }
+  wait_for 60 "the shop settings" configured
+  wait_for 60 "the plugin" activated
 fi
 echo "Shop: http://localhost:8105  user: producer  password: in $EARMARK_WP_STATE/admin"

@@ -504,11 +504,12 @@ class Sales {
 		$html = '';
 		foreach ( self::of_order( $order->get_id() ) as $sale ) {
 			$licence = json_decode( $sale['licence'], true );
+			/* translators: 1: licence name, 2: version number */
+			$label   = sprintf( __( 'Licence: %1$s (version %2$d)', 'earmark-store' ), $licence['name'], $licence['version'] );
 			$poll    = $live && self::is_waiting( $sale )
-				? ' data-earmark-status="' . esc_url( rest_url( 'earmark-store/v1/sales/' . $sale['id'] . '?key=' . $sale['token'] ) ) . '"' : '';
+				? ' data-earmark-status="' . esc_url( add_query_arg( 'key', $sale['token'], rest_url( 'earmark-store/v1/sales/' . $sale['id'] ) ) ) . '"' : '';
 			$html   .= '<li><strong>' . esc_html( $sale['artist'] . ' – ' . $sale['title'] ) . '</strong><br><span class="earmark-licence-name">'
-				/* translators: 1: licence name, 2: version number */
-				. esc_html( sprintf( __( 'Licence: %1$s (version %2$d)', 'earmark-store' ), $licence['name'], $licence['version'] ) ) . '</span>'
+				. esc_html( $label ) . '</span>'
 				. '<div class="earmark-sale"' . $poll . '>' . self::buyer_html( $sale, $order ) . '</div></li>';
 		}
 		return $html ? '<section class="earmark-order"><h2>' . esc_html__( 'Your music', 'earmark-store' ) . '</h2><ul>' . $html . '</ul></section>' : '';

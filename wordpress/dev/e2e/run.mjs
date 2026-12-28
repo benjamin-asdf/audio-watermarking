@@ -249,6 +249,7 @@ async function buyPersonal(id) {
   await mock('slow', {ms: 3000});
   await mock('rules', {rules: [{method: 'POST', path: '/purchases$', status: 503, times: 1}]});
   const {page, order} = await buy('Commercial');
+  await page.waitForTimeout(1200);
   check(await page.getByText('Your personal copy is being prepared').count() === 1, 'the buyer sees that the copy is being prepared');
   await shot(page, '14-thankyou-preparing');
   await until('the first failure', 90, () => Number(salesOf(order)[0].attempts) === 1);
@@ -350,6 +351,7 @@ async function editor([, id2]) {
   }, id2);
   const frame = admin.frameLocator('iframe[name="editor-canvas"]');
   await frame.locator('.earmark-track').first().waitFor({timeout: 30000});
+  await admin.keyboard.press('Escape'); // WordPress offers page patterns first.
   await admin.waitForTimeout(1000);
   await shot(admin, '23-block-editor');
   check(true, 'the block shows a preview in the editor');
