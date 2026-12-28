@@ -7,6 +7,7 @@
             [wm.fingerprint :as fp]
             [wm.licences :as licences]
             [wm.payload :as payload]
+            [wm.plans :as plans]
             [wm.purchases :as purchases]
             [wm.tsa :as tsa])
   (:import (java.security MessageDigest)
@@ -33,14 +34,17 @@
   (.formatHex (HexFormat/of) (.digest (MessageDigest/getInstance "SHA-256") b)))
 
 (defn- insert-version!
-  [ds work-id version record]
+  [tx work-id version record]
+  (some->> record :licence :id (licences/hold! tx))
   (let [c (canonical record)]
-    (db/q1 ds ["INSERT INTO work_versions (work_id, version, record, record_canonical, record_sha256)
+    (db/q1 tx ["INSERT INTO work_versions (work_id, version, record, record_canonical, record_sha256)
                 VALUES (?, ?, ?, ?, ?)" work-id version (db/jsonb record) c (sha256-hex c)])))
 
 (defn create!
   "Allocates a work-id and payload for the account. Returns {:work-id :payload-hex :engine :bits}."
-  [{:keys [ds secret engine]} account-id record]
+  [{:keys [ds secret engine] :as system} account-id record]
+  ;; Refused here already, so that nobody marks a track that cannot be registered.
+  (plans/check-work! system ds account-id)
   (let [layout (payload/layouts engine)]
     (loop [attempt 0]
       (let [work-id (payload/random-work-id layout)
@@ -98,27 +102,41 @@
   (let [w (owned ds account-id work-id)]
     (when (= "pending" (:status w)) w)))
 
+(defn registered-with?
+  "Whether the work is final with exactly this audio."
+  [ds work-id audio-sha256]
+  (some? (db/q1 ds ["SELECT 1 AS x FROM works WHERE id = ? AND status = 'final' AND audio_sha256 = ?"
+                    work-id audio-sha256])))
+
 (defn finalize!
-  "Called by the app after it marked and self-verified the audio locally."
+  "Registers the marked audio of a pending work; a final work stays as it is. The only way a work
+  becomes final, so the plan's limit is enforced here (throws the 402 of wm.plans). Returns true, or
+  nil if the account has no such work."
   [{:keys [ds stamp-async] :as system} account-id work-id {:keys [fingerprint audio-sha256]}]
-  (when-let [w (owned ds account-id work-id)]
-    (when (= "pending" (:status w))
-      (jdbc/with-transaction [tx ds]
-        (db/q1 tx ["UPDATE works SET status = 'final', finalized_at = now(),
-                    fingerprint = ?, audio_sha256 = ? WHERE id = ?"
-                   (db/int-array-param tx fingerprint) audio-sha256 work-id]))
+  (when (owned ds account-id work-id)
+    (when (jdbc/with-transaction [tx ds]
+            (db/lock-account! tx account-id)
+            (when (pending-own tx account-id work-id)
+              (plans/check-work! system tx account-id)
+              (db/q1 tx ["UPDATE works SET status = 'final', finalized_at = now(),
+                          fingerprint = ?, audio_sha256 = ? WHERE id = ?"
+                         (db/int-array-param tx fingerprint) audio-sha256 work-id])
+              true))
       (tsa-stamp-version! system work-id 1)
       (stamp-async #(stamp-version! system work-id 1)))
     true))
 
 (defn update-record!
   [{:keys [ds stamp-async] :as system} account-id work-id record]
-  (when (owned ds account-id work-id)
-    (let [v (inc (:version (latest-version ds work-id)))]
-      (insert-version! ds work-id v record)
-      (tsa-stamp-version! system work-id v)
-      (stamp-async #(stamp-version! system work-id v))
-      v)))
+  (when-let [v (jdbc/with-transaction [tx ds]
+                 ;; The row lock makes concurrent edits take consecutive versions.
+                 (when (db/q1 tx ["SELECT id FROM works WHERE id = ? AND account_id = ? FOR UPDATE" work-id account-id])
+                   (let [v (inc (:version (latest-version tx work-id)))]
+                     (insert-version! tx work-id v record)
+                     v)))]
+    (tsa-stamp-version! system work-id v)
+    (stamp-async #(stamp-version! system work-id v))
+    v))
 
 (defn- record-licence
   "Full Licence a record refers to, or nil."

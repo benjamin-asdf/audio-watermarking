@@ -174,5 +174,10 @@ install -o earmark -g earmark -m 600 payload-secret /opt/earmark/data/payload-se
   full decrypt + `pg_restore` into a scratch database has not been done yet.
 - **Backup alerting.** A failed nightly run is only visible in `infra/backup-status.sh`.
 - **Memory.** summerfest (-Xmx1024m) and earmark (-Xmx512m) share 3.8 GB; each detect starts a
-  `wmark` subprocess and there is no queue yet.
+  `wmark` subprocess, one at a time, next to at most one marking. Measured on an i5 desktop, peak for a
+  WAV of 112 / 207 / 303 MB: detect 0.6 / 0.8 / 1.0 GB, **embed 1.4 / 2.5 / 3.7 GB**. Marking files near the
+  300 MB limit does not fit on this box: the engine has to work in blocks, or the limit has to stay lower.
+- **Upload limit on the linode.** Its nginx (blog repo) still allows 150 MB for `/earmark` and collects
+  the whole body before passing it on. It needs `client_max_body_size 300m; proxy_request_buffering off;`
+  like `remote/origin-earmark.conf`, which `bootstrap.sh` installs (`deploy.sh` does not).
 - A Hetzner Cloud project of its own once it has users ("partymaker" for now).

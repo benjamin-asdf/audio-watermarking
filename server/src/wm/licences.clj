@@ -5,11 +5,18 @@
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
             [next.jdbc :as jdbc]
-            [wm.db :as db])
+            [wm.db :as db]
+            [wm.refusal :refer [refuse!]])
   (:import (java.security MessageDigest)
            (java.util Base64 HexFormat)))
 
 (def max-document-bytes (* 5 1024 1024))
+
+(def max-licences-per-account 50)
+
+(def max-documents-per-account
+  "All versions of all custom licences together."
+  (* 100 1024 1024))
 
 (def ^:private no-nul
   "Postgres text and jsonb cannot hold U+0000."
@@ -163,18 +170,27 @@
          (java.util.Arrays/equals magic (java.util.Arrays/copyOf b (alength magic))))))
 
 (defn- document-bytes
-  "Bytes of an uploaded document. Throws ex-info with :status and :error when it is not acceptable."
+  "Bytes of an uploaded document; refused when it is not acceptable."
   ^bytes [{:keys [type text base64]}]
-  (let [refuse (fn [status error] (throw (ex-info error {:status status :error error})))
-        b (if (= "pdf" type)
+  (let [b (if (= "pdf" type)
             (try (.decode (Base64/getDecoder) ^String base64)
-                 (catch IllegalArgumentException _ (refuse 400 "The document is not valid base64.")))
+                 (catch IllegalArgumentException _ (refuse! 400 "The document is not valid base64.")))
             (.getBytes ^String text "UTF-8"))]
     (cond
-      (< max-document-bytes (alength ^bytes b)) (refuse 413 "The document is larger than 5 MB.")
-      (and (= "pdf" type) (not (pdf? b))) (refuse 400 "The document is not a PDF file.")
-      (and (= "text" type) (str/blank? text)) (refuse 400 "The document is empty.")
+      (< max-document-bytes (alength ^bytes b)) (refuse! 413 "The document is larger than 5 MB.")
+      (and (= "pdf" type) (not (pdf? b))) (refuse! 400 "The document is not a PDF file.")
+      (and (= "text" type) (str/blank? text)) (refuse! 400 "The document is empty.")
       :else b)))
+
+(defn- check-space!
+  "Refuses new-bytes more that exceed the account's limit. Needs the account's lock."
+  [tx account-id new-bytes]
+  (let [{:keys [stored]} (db/q1 tx ["SELECT coalesce(sum(octet_length(v.document)), 0) AS stored
+                                     FROM licence_versions v JOIN licences l ON l.id = v.licence_id
+                                     WHERE l.account_id = ?" account-id])]
+    (when (< max-documents-per-account (+ (long stored) new-bytes))
+      (refuse! 409 (str "The documents of your licences may take " (quot max-documents-per-account 1048576)
+                        " MB in total. Delete a licence you don't use first.")))))
 
 (defn- insert-version!
   [tx id version {:keys [name fields document]} ^bytes b]
@@ -185,10 +201,16 @@
              (:type document) b (sha256-hex b)]))
 
 (defn create!
-  "Stores version 1 of a new custom licence. Throws ex-info with :status and :error for a bad document."
+  "Stores version 1 of a new custom licence; refused for a bad document or beyond the account's limits."
   [{:keys [ds] :as system} account-id new-licence]
   (let [b (document-bytes (:document new-licence))
         id (jdbc/with-transaction [tx ds]
+             (db/lock-account! tx account-id)
+             (when (<= max-licences-per-account
+                       (:n (db/q1 tx ["SELECT count(*) AS n FROM licences WHERE account_id = ?" account-id])))
+               (refuse! 409 (str "You can have at most " max-licences-per-account
+                                 " own licences. Delete one you don't use first.")))
+             (check-space! tx account-id (alength b))
              (let [{:keys [id]} (db/q1 tx ["INSERT INTO licences (account_id) VALUES (?) RETURNING id" account-id])]
                (insert-version! tx id 1 new-licence b)
                id))]
@@ -200,11 +222,47 @@
   (when-let [uuid (parse-uuid id)]
     (let [b (document-bytes (:document new-licence))
           version (jdbc/with-transaction [tx ds]
+                    (db/lock-account! tx account-id)
                     ;; The row lock makes concurrent uploads take consecutive versions.
                     (when (db/q1 tx ["SELECT id FROM licences WHERE id = ? AND account_id = ? FOR UPDATE"
                                      uuid account-id])
+                      (check-space! tx account-id (alength b))
                       (let [{:keys [v]} (db/q1 tx ["SELECT max(version) + 1 AS v FROM licence_versions
                                                     WHERE licence_id = ?" uuid])]
                         (insert-version! tx uuid v new-licence b)
                         v)))]
       (when version (licence system (str uuid) version)))))
+
+;; ---- deleting
+
+(defn hold!
+  "Within the transaction tx that stores a reference to the licence: it cannot be deleted before tx
+  ends. Refused when it is gone already. Presets have no row and need none."
+  [tx id]
+  (when-let [uuid (parse-uuid id)]
+    (when-not (db/q1 tx ["SELECT id FROM licences WHERE id = ? FOR KEY SHARE" uuid])
+      (refuse! 422 "This licence does not exist or belongs to another account."))))
+
+(defn- used?
+  "Whether any version of a work record or any purchase refers to the licence. Only its owner's can."
+  [tx account-id uuid]
+  (some? (db/q1 tx ["SELECT 1 AS x FROM works w JOIN work_versions v ON v.work_id = w.id
+                     WHERE w.account_id = ? AND v.record -> 'licence' ->> 'id' = ?
+                     UNION ALL
+                     SELECT 1 FROM works w JOIN purchases p ON p.work_id = w.id
+                     WHERE w.account_id = ? AND p.licence_id = ?
+                     LIMIT 1" account-id (str uuid) account-id (str uuid)])))
+
+(defn delete!
+  "Removes the account's own licence with all versions and documents. Returns :deleted, :used, or nil
+  if it has no such licence."
+  [{:keys [ds]} account-id id]
+  (when-let [uuid (parse-uuid id)]
+    (jdbc/with-transaction [tx ds]
+      ;; Waits for transactions that hold! the licence, and makes later ones wait: used? sees them all.
+      (when (db/q1 tx ["SELECT id FROM licences WHERE id = ? AND account_id = ? FOR UPDATE" uuid account-id])
+        (if (used? tx account-id uuid)
+          :used
+          (do (db/q1 tx ["DELETE FROM licence_versions WHERE licence_id = ?" uuid])
+              (db/q1 tx ["DELETE FROM licences WHERE id = ?" uuid])
+              :deleted))))))

@@ -28,7 +28,7 @@
 
 (defn- status [& args] (:status (apply call args)))
 
-(defn- final-work!
+(defn final-work!
   "Registers and finalizes a work. Returns the /api/works response."
   [session record]
   (let [{:keys [work-id] :as created} (:json (call :post "/api/works" record session))]

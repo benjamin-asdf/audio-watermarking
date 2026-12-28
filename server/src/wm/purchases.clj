@@ -1,9 +1,11 @@
 (ns wm.purchases
   "Purchase IDs: one more earmark ID per sale, pointing to the work, the licence version and the
   shop's opaque buyer ID. Work and purchase IDs share one ID space (earmark_ids in schema.sql)."
-  (:require [wm.db :as db]
+  (:require [next.jdbc :as jdbc]
+            [wm.db :as db]
             [wm.licence-access :as licence-access]
-            [wm.payload :as payload])
+            [wm.payload :as payload]
+            [wm.plans :as plans])
   (:import (java.sql Timestamp)))
 
 (def LicenceRef
@@ -34,16 +36,25 @@
   [{:keys [ds secret engine]} work-id buyer-id licence]
   (let [layout (payload/layouts engine)
         id (payload/random-work-id layout)]
-    (db/q1 ds ["INSERT INTO purchases (id, work_id, buyer_id, licence_id, licence_version, engine, payload_hex)
-                VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING *"
-               id work-id buyer-id (:id licence) (:version licence) (name engine)
-               (payload/encode layout secret id)])))
+    (jdbc/with-transaction [tx ds]
+      (licence-access/hold! tx licence)
+      (db/q1 tx ["INSERT INTO purchases (id, work_id, buyer_id, licence_id, licence_version, engine, payload_hex)
+                  VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING *"
+                 id work-id buyer-id (:id licence) (:version licence) (name engine)
+                 (payload/encode layout secret id)]))))
+
+(defn- canonical-ref
+  "One spelling per licence, so that references can be compared."
+  [licence]
+  (update licence :id #(str (or (parse-uuid %) %))))
 
 (defn create!
   "Idempotent per work and buyer-id. Returns {:created purchase}, {:existing purchase} or
-  {:error :not-found | :work-pending | :unknown-licence | :other-licence}."
+  {:error :not-found | :work-pending | :unknown-licence | :other-licence}. Throws the 402 of wm.plans
+  for a new purchase the plan does not include."
   [{:keys [ds] :as system} account-id work-id {:keys [buyer-id licence]}]
-  (let [work (db/q1 ds ["SELECT status FROM works WHERE id = ? AND account_id = ?" work-id account-id])]
+  (let [licence (canonical-ref licence)
+        work (db/q1 ds ["SELECT status FROM works WHERE id = ? AND account_id = ?" work-id account-id])]
     (cond
       (nil? work) {:error :not-found}
       (not= "final" (:status work)) {:error :work-pending}
@@ -53,7 +64,8 @@
           (if (= licence (licence-ref row))
             {:existing (own-view system row)}
             {:error :other-licence})
-          (if-not (licence-access/licence system account-id licence)
+          (if-not (do (plans/check-purchase-ids! system account-id)
+                      (licence-access/licence system account-id licence))
             {:error :unknown-licence}
             (if-let [row (insert-with-new-id! system work-id buyer-id licence)]
               {:created (own-view system row)}

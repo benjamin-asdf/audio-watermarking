@@ -34,6 +34,10 @@
                               "/api/me/licences")
                             {:json body})))
 
+(defn- delete-licence
+  [{:keys [id]}]
+  (req/checked (api/request :delete (str "/api/me/licences/" (js/encodeURIComponent id)))))
+
 (defn- load-document-text
   [{:keys [document-url]}]
   (.then (js/fetch document-url)
@@ -317,7 +321,7 @@
          [:h2 "Document"]
          [:div.banner.warn [:strong "The document is public."]
           " Anyone who looks up a track with this licence can download it. Don't upload private "
-          "contracts or anything with a buyer's name. A saved version can't be changed or removed here."]
+          "contracts or anything with a buyer's name. A saved version can't be changed, and a licence used by a track or a sale can't be deleted."]
          [choice form :source "How do you want to add it?" [[:file "Upload a file"] [:text "Write or paste text"]]]
          [document-input form base text-loading?]
          [:h2 "Summary of the terms"]
@@ -347,6 +351,37 @@
 ;; ---------------------------------------------------------------------------
 ;; page
 
+(defn- own-licence
+  "Card of an own licence. Deleting asks first; the server refuses it for a licence in use."
+  [_]
+  (let [state (r/atom {})]
+    (fn [{:keys [licence on-new-version on-deleted]}]
+      (let [{:keys [name]} licence
+            {:keys [confirming kept busy error]} @state]
+        [:div.card
+         [licence-block licence]
+         (if confirming
+           [:div.banner.warn {:role "group" :aria-label (str "Delete " name "?")}
+            [:strong "Delete “" name "” with all its versions?"] " This can't be undone. "
+            "It only works if no track and no sale has ever used it."
+            [:div.row.actions
+             [:button.danger {:ref req/focus-ref :disabled busy
+                              :on-click (fn []
+                                          (swap! state assoc :busy true :error nil)
+                                          (-> (delete-licence licence)
+                                              (.then #(on-deleted licence))
+                                              (.catch (fn [e] (reset! state {:confirming true :error (req/error-text e)})))))}
+              (if busy "Deleting…" "Delete licence")]
+             [:button.secondary {:on-click #(reset! state {:kept true}) :disabled busy} "Keep it"]]
+            (when error [:p {:role "alert"} error])]
+           [:div.row.actions
+            [:button.secondary {:on-click #(on-new-version licence) :aria-label (str "New version of " name)}
+             "New version"]
+            [:button.secondary {:on-click #(reset! state {:confirming true})
+                                :ref (when kept req/focus-ref)
+                                :aria-label (str "Delete " name)}
+             "Delete"]])]))))
+
 (defn page
   "nav: navigation of the account pages. sign-in: link shown to visitors. on-signed-out: called when
   the session has expired."
@@ -360,10 +395,10 @@
                               (if (req/signed-out? e)
                                 (on-signed-out)
                                 (swap! state assoc :loading false :error (req/error-text e)))))))
-        open-form! (fn [base] (swap! state assoc :form {:base base} :saved nil))]
+        open-form! (fn [base] (swap! state assoc :form {:base base} :saved nil :deleted nil))]
     (load!)
     (fn [{:keys [nav sign-in]}]
-      (let [{:keys [loading error presets own form saved]} @state]
+      (let [{:keys [loading error presets own form saved deleted]} @state]
         [:main
          nav
          (if form
@@ -376,6 +411,10 @@
             (when saved
               [:div.banner.ok {:role "status" :tab-index -1 :ref req/focus-ref}
                [:strong "Saved."] " " (:name saved) ", version " (:version saved)])
+            (when deleted
+              ^{:key (:id deleted)}
+              [:div.banner.ok {:role "status" :tab-index -1 :ref req/focus-ref}
+               [:strong "Deleted."] " " (:name deleted)])
             (if loading
               [:p "Loading…"]
               [:<>
@@ -390,12 +429,11 @@
                 (cond
                   (not (api/session)) [:p sign-in " to add your own."]
                   (and (empty? own) (not error)) [:p "None yet. You can upload your own licence as a PDF or text."])
-                (for [{:keys [id name] :as licence} own]
+                (for [{:keys [id] :as licence} own]
                   ^{:key id}
-                  [:div.card
-                   [licence-block licence]
-                   [:button.secondary {:on-click #(open-form! licence) :aria-label (str "New version of " name)}
-                    "New version"]])]
+                  [own-licence {:licence licence
+                                :on-new-version open-form!
+                                :on-deleted (fn [l] (swap! state assoc :deleted l :saved nil) (load!))}])]
                (when (seq presets)
                  [:section
                   [:h2 "Presets"]

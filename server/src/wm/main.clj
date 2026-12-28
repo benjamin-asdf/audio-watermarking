@@ -2,7 +2,7 @@
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
             [jsonista.core :as json]
-            [org.httpkit.server :as http]
+            [ring.adapter.jetty :as jetty]
             [wm.api :as api]
             [wm.auth :as auth]
             [wm.db :as db]
@@ -107,6 +107,8 @@
      :pool pool
      :secret (load-secret (env "WM_SECRET_FILE" (str default-data-dir "/payload-secret")))
      :engine (keyword (env "WM_ENGINE" "earmark"))
+     ;; Plan limits (wm.plans) are refused only with this on.
+     :enforce-plans (= "true" (env "WM_ENFORCE_PLANS" "false"))
      :public-url (env "WM_PUBLIC_URL" "http://localhost:8090")
      ;; Mount prefix behind a shared reverse proxy, e.g. "/earmark"; WM_PUBLIC_URL includes it.
      :base-path (str/replace (env "WM_BASE_PATH" "") #"/$" "")
@@ -138,5 +140,8 @@
                                          (catch Exception e (println "tsa backfill job:" (ex-message e)))))
                                1 30 TimeUnit/MINUTES))
     (jobs/start! sys)
-    (http/run-server (api/handler sys) {:ip (env "WM_BIND" "127.0.0.1") :port port :max-body api/max-upload-bytes})
+    ;; Jetty hands request bodies over as streams: uploads go to disk (wm.uploads) and never lie in the
+    ;; heap. A connection on which nothing moves is closed after the idle time, which also ends stalled uploads.
+    (jetty/run-jetty (api/handler sys) {:host (env "WM_BIND" "127.0.0.1") :port port :join? false
+                                        :max-threads 200 :max-idle-time 60000 :send-server-version? false})
     (println "listening on" port)))

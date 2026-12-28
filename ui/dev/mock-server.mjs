@@ -84,7 +84,7 @@ for (const [months, text] of [[12, 'Podcast licence, first text.'], [24, 'Podcas
 const works = new Map();
 
 function addWork(id, owner, record, status = 'final') {
-  works.set(id, { id, owner, status, record, 'created-at': now(), versions: 1 });
+  works.set(id, { id, owner, status, record, 'created-at': now(), versions: 1, licences: new Set([record.licence?.id]) });
 }
 
 function parseRecord(record) {
@@ -190,6 +190,13 @@ const routes = [
     account(req);
     return [201, addVersion(ownLicence(params.id), 'me', ...parseLicence(json(body)))];
   }],
+  ['DELETE', '/api/me/licences/:id', ({ req, params }) => {
+    account(req);
+    const id = ownLicence(params.id);
+    check([...works.values()].every((w) => !w.licences.has(id)), 'This licence is used by a track or a sale and has to stay.', 409);
+    licences.delete(id);
+    return [204];
+  }],
   ['GET', '/api/licences/:id', ({ params }) => { check(latest(params.id), 'not found', 404); return [200, latest(params.id)]; }],
   ['GET', '/api/licences/:id/versions/:v', ({ params }) => {
     const entry = versionEntry(params.id, params.v);
@@ -206,6 +213,11 @@ const routes = [
     };
   }],
 
+  ['GET', '/api/me/plan', ({ req }) => {
+    account(req);
+    const used = [...works.values()].filter((w) => w.owner === 'me' && w.status === 'final').length;
+    return [200, { plan: 'free', enforced: true, works: { used, limit: 10 }, 'purchase-ids': false }];
+  }],
   ['GET', '/api/me/works', ({ req }) => {
     account(req);
     return [200, [...works.values()].filter((w) => w.owner === 'me').map(({ id, status, record, 'created-at': at }) => ({ id, status, record, 'created-at': at }))];
@@ -225,6 +237,7 @@ const routes = [
     account(req);
     const work = ownWork(params.id);
     work.record = parseRecord(json(body));
+    work.licences.add(work.record.licence?.id);
     work.versions += 1;
     return [200, { version: work.versions }];
   }],

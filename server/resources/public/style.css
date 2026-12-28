@@ -60,6 +60,9 @@ details.small p { margin: 6px 0 0; }
 .tabs { display: flex; gap: 20px; border-bottom: 1px solid var(--line); }
 .tabs > * { padding: 8px 0; }
 .tabs [aria-current] { font-weight: 650; border-bottom: 2px solid var(--accent); margin-bottom: -1px; }
+.plan { margin: 10px 0 0; }
+.privacy li { margin: 8px 0; }
+mark { background: var(--warn-bg); color: var(--warn-fg); padding: 0 3px; }
 section { margin: 28px 0; }
 section h2 { margin-bottom: 8px; }
 [tabindex="-1"]:focus { outline: none; }
