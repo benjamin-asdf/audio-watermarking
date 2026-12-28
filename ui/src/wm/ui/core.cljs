@@ -3,6 +3,8 @@
             [reagent.core :as r]
             [reagent.dom.client :as rdc]
             [wm.ui.api :as api]
+            [wm.ui.keys :as keys-ui]
+            [wm.ui.licences :as licences]
             [wm.ui.platform :as platform]))
 
 (def product "Earmark")
@@ -20,6 +22,8 @@
     #"/login" [:login]
     #"/works" [:works]
     #"/mark" [:mark]
+    #"/licences" [:licences]
+    #"/keys" [:keys]
     #"/w/(\d+)" :>> (fn [[_ id]] [:work id])
     [:not-found]))
 
@@ -39,6 +43,22 @@
 
 ;; ---------------------------------------------------------------------------
 ;; shared pieces
+
+(defn account-nav
+  "Tabs of the account pages. API keys are managed on the website only: they are for other programs,
+  and the app itself signs in with a session."
+  [current]
+  [:nav.tabs {:aria-label "Account"}
+   (for [[page path label] [[:works "/works" "Works"] [:licences "/licences" "Licences"] [:keys "/keys" "API keys"]]
+         :when (not (and (= :keys page) (platform/desktop?)))]
+     (if (= page current)
+       ^{:key path} [:span {:aria-current "page"} label]
+       ^{:key path} [link path label]))])
+
+(defn- signed-out!
+  []
+  (api/set-session! nil)
+  (navigate! "/login"))
 
 (defn status-banner
   [status]
@@ -79,8 +99,8 @@
           (when (= "pending" ots-status) " (ready within a few hours)") "."])]]]))
 
 (defn record-card
-  [{:keys [work-id record registered-at versions]}]
-  (let [{:keys [artist title isrc links contact license]} record
+  [{:keys [work-id record registered-at versions] :as work}]
+  (let [{:keys [artist title isrc links contact]} record
         latest (last versions)]
     [:div.card
      [:div.title title]
@@ -88,7 +108,7 @@
      [:dl
       (when isrc [:<> [:dt "ISRC"] [:dd isrc]])
       (when contact [:<> [:dt "Contact"] [:dd contact]])
-      (when license [:<> [:dt "Licence"] [:dd license]])
+      [licences/record-licence work]
       (when (seq links)
         [:<> [:dt "Links"] [:dd (for [l links] ^{:key l} [:div [:a {:href l :rel "noopener noreferrer" :target "_blank"} l]])]])
       [:dt "Registered"] [:dd (some-> registered-at (subs 0 10))]
@@ -175,7 +195,8 @@
          (when error [:div.banner.warn error])
          (when result
            [:<> [status-banner (:status result)]
-            (when (:work result) [record-card (:work result)])])
+            [licences/purchase-banner (:purchase result)]
+            (when (:work result) [record-card (assoc (:work result) :purchase (:purchase result))])])
          [:section.artists
           [:h2 "Artists: mark your music"]
           [:p product " hides an inaudible ID in your track, right on your computer: your audio is never uploaded. "
@@ -262,7 +283,7 @@
             [:p.small "No password. We email you a link."]])
          (when error [:div.banner.warn error])]))))
 
-(def empty-record {:artist "" :title "" :isrc "" :links "" :contact "" :license ""})
+(def empty-record {:artist "" :title "" :isrc "" :links "" :contact "" :license "" :licence nil})
 
 (defn clean-record
   "Form strings -> API record (drops blanks, splits links by line)."
@@ -272,7 +293,8 @@
                            :let [v (str/trim (get form k ""))]
                            :when (seq v)]
                        [k v]))
-      (seq links) (assoc :links links))))
+      (seq links) (assoc :links links)
+      (:licence form) (assoc :licence (licences/reference (:licence form))))))
 
 (defn record-form
   [form]
@@ -290,13 +312,15 @@
      (field :isrc "ISRC (optional)" {:placeholder "e.g. DEA123456789"})
      (field :links "Links, one per line (optional)" {:textarea true :placeholder "https://…"})
      (field :contact "Contact (optional, public)" {:placeholder "booking@…"})
-     (field :license "Licence / usage note (optional)" {:textarea true})]))
+     [licences/picker form]
+     (field :license "Usage note (optional, free text)" {:textarea true})]))
 
 (defn error-text
   [{:keys [status body]}]
   (cond (= 401 status) "Please sign in again."
+        (string? (:error body)) (:error body)
         (= 400 status) "Please check the fields (ISRC like DEA123456789, links starting with https://)."
-        :else (or (:error body) (str "Server error " status))))
+        :else (str "Server error " status)))
 
 (def source-url "https://github.com/benjamin-asdf/audio-watermarking")
 ;; Installers for Linux, macOS and Windows, built by .github/workflows/desktop-release.yml.
@@ -425,6 +449,7 @@
     (fn []
       (let [{:keys [loading works]} @state]
         [:main
+         [account-nav :works]
          [:div.row.between [:h1 "Your works"] [link "/mark" "Mark a track"]]
          (cond loading [:p "Loading…"]
                (empty? works) [:p "Nothing registered yet."]
@@ -487,6 +512,12 @@
        :works [works-page]
        :mark [mark-page]
        :work ^{:key arg} [work-page arg]
+       :licences [licences/page {:nav (when (api/session) [account-nav :licences])
+                                 :sign-in [link "/login" "Sign in"]
+                                 :on-signed-out signed-out!}]
+       :keys (cond (platform/desktop?) [:main [:h1 "API keys"] [:p "API keys are managed on the " product " website."]]
+                   (api/session) [keys-ui/page {:nav [account-nav :keys] :on-signed-out signed-out!}]
+                   :else [:main [:h1 "API keys"] [:p "Please " [link "/login" "sign in"] " first."]])
        [:main [:h1 "Not found"] [link "/" "Home"]])
      ;; AGPL section 13: users of the hosted service get a link to its source.
      [:footer.small product " · "
