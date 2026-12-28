@@ -41,5 +41,5 @@ wp plugin install /plugin.zip --activate --quiet
 wp eval 'Earmark_Store\Settings::save( array( "delete_on_remove" => true ) );'
 wp plugin uninstall earmark-store --deactivate --quiet
 expect "deleted with the audio" "$(state)" "key: gone, settings: gone, masters: 0, buyers files: 0, previews: 0, albums: 0, tags: 0, tables: 0"
-echo "Run ./up.sh to start the shop again."
+echo "Run ./down.sh and ./up.sh to start the shop again (nginx has lost the plugin folder)."
 exit "$failed"
