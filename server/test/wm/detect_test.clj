@@ -7,7 +7,8 @@
             [jsonista.core :as json]
             [wm.api :as api]
             [wm.api-test :as t]
-            [wm.main :as main]))
+            [wm.main :as main]
+            [wm.purchases-test :as pt]))
 
 (def wmark (str (.getCanonicalPath (io/file "../engine/wmark/target/release/wmark"))))
 
@@ -46,5 +47,12 @@
         (let [r (upload system (f "clip.mp3"))]
           (is (= "verified" (:status r)))
           (is (= "Song" (get-in r [:work :record :title])))))
+      (testing "a buyer's own copy, marked from the unmarked original"
+        (let [{:keys [id]} (:json (pt/buy! work-id "buyer" pt/creator session))]
+          (is (:verified (main/wmark-embed wmark (f "song.wav") (f "copy.flac") (pt/purchase-payload id))))
+          (sh! "ffmpeg" "-nostdin" "-v" "error" "-y" "-ss" "6" "-t" "12" "-i" (f "copy.flac")
+               "-b:a" "128k" (f "copy.mp3"))
+          (let [r (upload system (f "copy.mp3"))]
+            (is (= ["verified" work-id id] [(:status r) (get-in r [:work :work-id]) (get-in r [:purchase :id])])))))
       (testing "unmarked original"
         (is (= "no-watermark" (:status (upload system (f "song.wav")))))))))

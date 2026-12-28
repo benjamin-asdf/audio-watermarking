@@ -102,3 +102,61 @@ CREATE TABLE IF NOT EXISTS video_matches (
   reported_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (video_id, earmark_id)
 );
+
+-- One ID space for everything an audio mark can carry (works, purchases). The trigger claims the ID
+-- for every insert, whoever does it; if it is taken, the row is skipped, so
+-- "INSERT ... ON CONFLICT DO NOTHING RETURNING id" returns nothing and the caller draws another ID.
+CREATE TABLE IF NOT EXISTS earmark_ids (id bigint PRIMARY KEY);
+
+-- (one line: wm.db/migrate! splits this file at semicolons that end a line)
+CREATE OR REPLACE FUNCTION claim_earmark_id() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN INSERT INTO earmark_ids (id) VALUES (NEW.id) ON CONFLICT DO NOTHING; IF FOUND THEN RETURN NEW; END IF; RETURN NULL; END $$;
+
+CREATE OR REPLACE TRIGGER works_claim_id BEFORE INSERT ON works
+  FOR EACH ROW EXECUTE FUNCTION claim_earmark_id();
+
+-- Works from before this table existed.
+INSERT INTO earmark_ids (id) SELECT id FROM works ON CONFLICT DO NOTHING;
+
+-- A buyer's own ID, hidden in their copy instead of the work's ID. buyer_id is opaque and private
+-- to the shop: it never appears in a public answer.
+CREATE TABLE IF NOT EXISTS purchases (
+  id bigint PRIMARY KEY,
+  work_id bigint NOT NULL REFERENCES works(id),
+  buyer_id text NOT NULL,
+  licence_id text NOT NULL,
+  licence_version integer NOT NULL,
+  engine text NOT NULL,
+  payload_hex text NOT NULL UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  revoked_at timestamptz,
+  UNIQUE (work_id, buyer_id)
+);
+
+CREATE OR REPLACE TRIGGER purchases_claim_id BEFORE INSERT ON purchases
+  FOR EACH ROW EXECUTE FUNCTION claim_earmark_id();
+
+-- Marking queue (wm.jobs). The audio lies in WM_JOBS_DIR/<id>/. 'uploading' is internal: the row is
+-- there before the files, so that concurrent uploads count towards the limit per account.
+CREATE TABLE IF NOT EXISTS jobs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  account_id uuid NOT NULL REFERENCES accounts(id),
+  kind text NOT NULL CHECK (kind IN ('work', 'purchase')),
+  earmark_id bigint NOT NULL,
+  format text NOT NULL,
+  name text,
+  preview boolean NOT NULL,
+  status text NOT NULL DEFAULT 'uploading'
+    CHECK (status IN ('uploading', 'queued', 'running', 'done', 'failed')),
+  attempts integer NOT NULL DEFAULT 0,
+  error text,
+  duration double precision,
+  peaks jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  finished_at timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS jobs_by_account ON jobs (account_id);
+
+-- Two uploads for one ID at the same time would put the same ID into different audio.
+CREATE UNIQUE INDEX IF NOT EXISTS jobs_one_open_per_id ON jobs (earmark_id)
+  WHERE status IN ('uploading', 'queued', 'running');

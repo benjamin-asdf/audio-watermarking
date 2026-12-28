@@ -7,6 +7,7 @@
             [wm.fingerprint :as fp]
             [wm.licences :as licences]
             [wm.payload :as payload]
+            [wm.purchases :as purchases]
             [wm.tsa :as tsa])
   (:import (java.security MessageDigest)
            (java.util HexFormat)))
@@ -170,20 +171,23 @@
   "Status for detector candidates (the detector always returns a candidate list, even for unmarked audio;
   only a payload whose HMAC tag checks out counts), optionally checked against the clip's
   fingerprint: :no-watermark | :unknown-id | :id-found (no fingerprint given) | :verified |
-  :audio-differs"
+  :audio-differs. A purchase ID counts as its work's ID and adds :purchase."
   [{:keys [ds secret engine] :as system} candidates clip-fingerprint]
   (let [layout (payload/layouts engine)
-        work-id (some (fn [hex] (let [{:keys [valid? work-id]} (payload/decode layout secret hex)]
-                                  (when valid? work-id)))
-                      candidates)
+        id (some (fn [hex] (let [{:keys [valid? work-id]} (payload/decode layout secret hex)]
+                             (when valid? work-id)))
+                 candidates)
+        {:keys [work-id purchase]} (when id (or (purchases/resolve-id system id) {:work-id id}))
         w (when work-id (db/q1 ds ["SELECT id, fingerprint FROM works WHERE id = ? AND status = 'final'"
                                    work-id]))]
     (cond
-      (nil? work-id) {:status :no-watermark}
+      (nil? id) {:status :no-watermark}
       (nil? w) {:status :unknown-id}
-      (empty? clip-fingerprint) {:status :id-found :work (public-view system work-id)}
-      :else {:status (if (fp/same-recording? (:fingerprint w) clip-fingerprint) :verified :audio-differs)
-             :work (public-view system work-id)})))
+      :else (cond-> {:status (cond (empty? clip-fingerprint) :id-found
+                                   (fp/same-recording? (:fingerprint w) clip-fingerprint) :verified
+                                   :else :audio-differs)
+                     :work (public-view system work-id)}
+              purchase (assoc :purchase purchase)))))
 
 (defn upgrade-pending-proofs!
   "Periodic job: turns pending OTS proofs into complete ones once Bitcoin has confirmed."

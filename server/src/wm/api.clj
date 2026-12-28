@@ -13,6 +13,8 @@
             [wm.auth :as auth]
             [wm.keys :as keys]
             [wm.licences :as licences]
+            [wm.store-api :as store-api]
+            [wm.uploads :as uploads]
             [wm.videos :as videos]
             [wm.works :as works])
   (:import (java.io File FileInputStream)
@@ -61,7 +63,7 @@
 
          :else {:status 403 :body {:error "This API key is not allowed to do this."}})))))
 
-(def max-upload-bytes (* 300 1024 1024))
+(def max-upload-bytes uploads/max-bytes)
 
 (defn- detect-upload
   "Website read flow: audio is processed in a temp file and deleted, never stored."
@@ -75,20 +77,6 @@
         (let [{:keys [candidates fingerprint]} (detect tmp)]
           {:status 200 :body (works/lookup system candidates fingerprint)}))
       (finally (.delete tmp)))))
-
-(defn- delete-tree
-  [^File dir]
-  (doseq [f (reverse (file-seq dir))] (.delete ^File f)))
-
-(defn- safe-ext
-  [name]
-  (or (some->> name (re-find #"\.([A-Za-z0-9]{1,5})$") second str/lower-case) "audio"))
-
-(defn- download-name
-  [name fmt]
-  (str (or (some-> name (str/replace #"\.[A-Za-z0-9]{1,5}$" "") (str/replace #"[^\w .()-]" "_") not-empty)
-           "track")
-       ".marked." fmt))
 
 (defn- embed-upload
   "Website mark flow: the upload is marked in a temp dir, the work finalized and timestamped, the
@@ -106,7 +94,7 @@
       :else
       (let [dir (.toFile (Files/createTempDirectory "wm-embed" (make-array FileAttribute 0)))]
         (try
-          (let [in (io/file dir (str "input." (safe-ext name)))
+          (let [in (io/file dir (str "input." (uploads/safe-ext name)))
                 out (io/file dir (str "marked." fmt))]
             (with-open [b body] (io/copy b in))
             (if (> (.length in) max-upload-bytes)
@@ -121,10 +109,10 @@
                     (works/finalize! system account-id id {:fingerprint (:fingerprint rep) :audio-sha256 (:sha256 rep)})
                     {:status 200
                      :headers {"Content-Type" (if (= fmt "wav") "audio/wav" "audio/flac")
-                               "Content-Disposition" (str "attachment; filename=\"" (download-name name fmt) "\"")}
+                               "Content-Disposition" (str "attachment; filename=\"" (uploads/download-name name (str "marked." fmt)) "\"")}
                      :body stream})))))
           (finally
-            (delete-tree dir)
+            (uploads/delete-tree dir)
             (.release ^java.util.concurrent.Semaphore embed-lock)))))))
 
 (defn- save-record
@@ -207,7 +195,8 @@
 (defn routes
   [{:keys [ds] :as system}]
   (let [authed {:middleware [[wrap-account system]]}]
-    [["/api"
+    [(into ["/api"] (store-api/routes system authed))
+     ["/api"
       (store-routes system authed)
       ["/auth/request" {:post {:parameters {:body [:map
                                                    [:email [:re #"^\s*[^@\s]+@[^@\s]+\.[^@\s]+\s*$"]]

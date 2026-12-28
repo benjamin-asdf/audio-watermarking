@@ -1,18 +1,20 @@
 (ns wm.main
   (:require [clojure.java.io :as io]
-            [clojure.java.shell :as sh]
             [clojure.string :as str]
             [jsonista.core :as json]
             [org.httpkit.server :as http]
             [wm.api :as api]
             [wm.auth :as auth]
             [wm.db :as db]
+            [wm.jobs :as jobs]
             [wm.mail :as mail]
             [wm.ots :as ots]
             [wm.tsa :as tsa]
             [wm.works :as works])
-  (:import (java.nio.file Files)
+  (:import (java.lang ProcessBuilder$Redirect)
+           (java.nio.file Files)
            (java.nio.file.attribute PosixFilePermissions)
+           (java.util List)
            (java.util.concurrent Executors Semaphore TimeUnit)))
 
 (defn- env [k default] (or (System/getenv k) default))
@@ -31,24 +33,49 @@
       (spit f (auth/random-token)))
     (.getBytes (str/trim (slurp f)) "UTF-8")))
 
+(def engine-deadline-minutes 30)
+
+(defn- run-wmark
+  "Runs one engine command and returns its JSON report; throws with :error if the engine reports one.
+  The deadline keeps a file that hangs the engine from blocking all marking."
+  [wmark-cmd & args]
+  (let [p (-> (ProcessBuilder. ^List (mapv str (cons wmark-cmd args)))
+              (.redirectError ProcessBuilder$Redirect/DISCARD)
+              .start)
+        out (future (slurp (.getInputStream p)))]
+    (try
+      (when-not (.waitFor p engine-deadline-minutes TimeUnit/MINUTES)
+        (throw (ex-info "wmark timed out" {:error "it took too long"})))
+      (let [r (json/read-value ^String @out json/keyword-keys-object-mapper)]
+        (when-not (zero? (.exitValue p))
+          (throw (ex-info (str "wmark " (first args) " failed") {:error (:error r)})))
+        r)
+      (finally (.destroyForcibly p)))))
+
 (defn wmark-detect
   "Runs the engine CLI on a file. Returns {:candidates [hex ...] :fingerprint [int ...]}."
   [wmark-cmd file]
-  (let [{:keys [exit out]} (sh/sh wmark-cmd "detect" (str file))
-        r (json/read-value out json/keyword-keys-object-mapper)]
-    (when-not (zero? exit)
-      (throw (ex-info "wmark detect failed" {:error (:error r)})))
+  (let [r (run-wmark wmark-cmd "detect" file)]
     {:candidates (mapv :payload (:candidates r))
      :fingerprint (:fingerprint r)}))
 
 (defn wmark-embed
-  "Marks input into output (lossless, by extension). Returns {:verified :fingerprint :sha256}."
+  "Marks input into output (lossless, by extension). Returns {:verified :fingerprint :sha256 :duration}."
   [wmark-cmd input output payload-hex]
-  (let [{:keys [exit out]} (sh/sh wmark-cmd "embed" (str input) (str output) payload-hex)
-        r (json/read-value out json/keyword-keys-object-mapper)]
-    (when-not (zero? exit)
-      (throw (ex-info "wmark embed failed" {:error (:error r)})))
-    (select-keys r [:verified :fingerprint :sha256])))
+  (select-keys (run-wmark wmark-cmd "embed" input output payload-hex)
+               [:verified :fingerprint :sha256 :duration]))
+
+(defn wmark-preview
+  "Writes a compressed preview (.mp3) of a marked file. Returns {:duration :peaks}."
+  [wmark-cmd input output]
+  (try
+    (select-keys (run-wmark wmark-cmd "preview" input output) [:duration :peaks])
+    (catch clojure.lang.ExceptionInfo e
+      ;; An engine from before the preview command answers with its usage line.
+      (if (some-> (:error (ex-data e)) (str/starts-with? "usage:"))
+        (throw (ex-info "wmark has no preview command"
+                        {:error "the installed wmark has no preview command, it needs an update"}))
+        (throw e)))))
 
 (defn log-login-link
   "Dev mail transport: prints the magic link instead of sending it."
@@ -95,12 +122,13 @@
      :stamp-async (fn [f] (.submit pool ^Runnable f))
      :detect (partial wmark-detect (env "WM_WMARK_CMD" "wmark"))
      :embed (partial wmark-embed (env "WM_WMARK_CMD" "wmark"))
-     ;; Website marking: one job at a time, the box is small.
+     :preview (partial wmark-preview (env "WM_WMARK_CMD" "wmark"))
+     ;; One marking at a time, queued or direct: the box is small.
      :embed-lock (Semaphore. 1)}))
 
 (defn -main
   [& _]
-  (let [{:keys [ds] :as sys} (system)
+  (let [{:keys [ds] :as sys} (merge (system) (jobs/make-queue (env "WM_JOBS_DIR" (str default-data-dir "/jobs"))))
         port (parse-long (env "WM_PORT" "8090"))]
     (db/migrate! ds)
     (doto (Executors/newSingleThreadScheduledExecutor)
@@ -109,5 +137,6 @@
                                     (try (works/stamp-missing-tsa! sys)
                                          (catch Exception e (println "tsa backfill job:" (ex-message e)))))
                                1 30 TimeUnit/MINUTES))
+    (jobs/start! sys)
     (http/run-server (api/handler sys) {:ip (env "WM_BIND" "127.0.0.1") :port port :max-body api/max-upload-bytes})
     (println "listening on" port)))
