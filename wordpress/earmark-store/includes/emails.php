@@ -86,7 +86,7 @@ class Email_Sale_Problem extends \WC_Email {
 	public function __construct() {
 		$this->id          = 'earmark_sale_problem';
 		$this->title       = __( 'Earmark: sale needs attention', 'earmark-store' );
-		$this->description = __( 'Sent to you when a buyer’s file could not be prepared or a sale has to be refunded.', 'earmark-store' );
+		$this->description = __( 'Sent to you when a buyer’s file could not be prepared, a sale has to be refunded, or an order waits for you to confirm the payment.', 'earmark-store' );
 		parent::__construct();
 		$this->recipient = $this->get_option( 'recipient', get_option( 'admin_email' ) );
 	}
@@ -108,11 +108,11 @@ class Email_Sale_Problem extends \WC_Email {
 	/**
 	 * Sends the mail.
 	 *
-	 * @param array $sale Sale.
+	 * @param array $problem order_id, what (tracks), state (in words).
 	 */
-	public function trigger( $sale ) {
+	public function trigger( $problem ) {
 		$this->setup_locale();
-		$this->object = $sale;
+		$this->object = $problem;
 		if ( $this->is_enabled() && $this->get_recipient() ) {
 			$this->send( $this->get_recipient(), $this->get_subject(), $this->get_content(), $this->get_headers(), $this->get_attachments() );
 		}
@@ -125,9 +125,9 @@ class Email_Sale_Problem extends \WC_Email {
 	private function lines() {
 		$order = wc_get_order( $this->object['order_id'] );
 		return array(
-			/* translators: 1: order number, 2: artist and title */
-			sprintf( __( 'Order %1$s: %2$s', 'earmark-store' ), $order ? $order->get_order_number() : $this->object['order_id'], $this->object['artist'] . ' – ' . $this->object['title'] ),
-			Sales::admin_state( $this->object ),
+			/* translators: 1: order number, 2: tracks */
+			sprintf( __( 'Order %1$s: %2$s', 'earmark-store' ), $order ? $order->get_order_number() : $this->object['order_id'], $this->object['what'] ),
+			$this->object['state'],
 			$order ? $order->get_edit_order_url() : '',
 		);
 	}

@@ -669,6 +669,9 @@ class Sale_Marking extends Marking {
 	 * @throws Api_Exception If something is missing.
 	 */
 	protected static function prepare( array $row ) {
+		if ( 'pending' === $row['revoke_state'] ) {
+			return 60; // Paid again: first the old purchase ID is revoked, which then starts this at once.
+		}
 		$licence = json_decode( $row['licence'], true );
 		if ( '' === $row['document'] ) {
 			return array( 'document' => Licences::document( $licence ) );
