@@ -14,7 +14,7 @@ for (const look of ['catalogue', 'beats', 'artist'].filter((l) => !only || only.
     for (const [name, url] of Object.entries(urls)) {
       if (look === 'artist' && name === 'filtered') continue;
       await page.goto(url);
-      await page.waitForTimeout(name === 'product' ? 2000 : 300); // WooCommerce fades its picture in.
+      await page.waitForTimeout(300);
       if (name === 'album') { // With the bar and one opened licence choice.
         await page.locator('.earmark-play-all:visible').first().click();
         await page.waitForTimeout(1500);
@@ -25,7 +25,9 @@ for (const look of ['catalogue', 'beats', 'artist'].filter((l) => !only || only.
       if (wide > 0) console.log(`${look} ${name} ${width}: ${wide} px too wide`);
       // Lazy pictures further down.
       await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 600) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 40)); } scrollTo(0, 0); });
-      await page.waitForTimeout(200);
+      await page.waitForTimeout(name === 'product' ? 1500 : 200); // WooCommerce fades its picture in.
+      await page.evaluate(() => Promise.race([new Promise((r) => setTimeout(r, 2000)), Promise.all([...document.images].map((i) => i.decode().catch(() => {})))]));
+      await page.screenshot({fullPage: true}); // The first one may still miss pictures.
       await page.screenshot({path: join(out, `${look}-${name}-${width}-${theme}.png`), fullPage: true});
     }
     await page.context().close();
