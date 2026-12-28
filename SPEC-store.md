@@ -38,6 +38,8 @@ creates a new version, and existing sales keep theirs.
   `reviewed: false` until a lawyer has checked it; UI and API show that.
 - Custom licences: the producer uploads a document and must fill in the same fields. The document
   prevails if they conflict. Label: "Custom licence, not reviewed by earmark".
+- A track can be offered under several licences. Looking up its track ID shows all of them; which one
+  was bought is known only with purchase IDs.
 - Documents are public to anyone who looks up a track; the upload form says so. PDFs are size
   limited and served as downloads, never inline.
 - The work record references licence id, version and document hash, so the existing timestamps

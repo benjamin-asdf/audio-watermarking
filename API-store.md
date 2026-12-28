@@ -48,6 +48,12 @@ preset or owned by the account and stores it with `document-sha256` added, so th
 it. Public work views carry the full Licence under `"licence"` next to `"record"`. The old free-text
 `license` field stays valid.
 
+A track sold under several licences lists them in the record instead: `"licences": [{"id", "version"}]`,
+1 to 20, checked and completed with `document-sha256` like `licence`; a record has one of the two,
+not both. Public work views and `resolve` matches then carry the full Licences under `"licences"`
+(`[]` if there are none) and `"licence": null`. The list says what the track is offered under, not
+what somebody bought: only a purchase ID answers that, and its match carries the bought `licence`.
+
 ## Resolve and video reports
 
 | Call | Body → result |
