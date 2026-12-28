@@ -140,7 +140,7 @@ CREATE OR REPLACE TRIGGER purchases_claim_id BEFORE INSERT ON purchases
 CREATE TABLE IF NOT EXISTS jobs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   account_id uuid NOT NULL REFERENCES accounts(id),
-  kind text NOT NULL CHECK (kind IN ('work', 'purchase')),
+  kind text NOT NULL,
   earmark_id bigint NOT NULL,
   format text NOT NULL,
   name text,
@@ -157,6 +157,20 @@ CREATE TABLE IF NOT EXISTS jobs (
 
 CREATE INDEX IF NOT EXISTS jobs_by_account ON jobs (account_id);
 
--- Two uploads for one ID at the same time would put the same ID into different audio.
-CREATE UNIQUE INDEX IF NOT EXISTS jobs_one_open_per_id ON jobs (earmark_id)
+-- 'analysis' (wm.analysis) came later; for it, earmark_id is the work's ID.
+ALTER TABLE jobs DROP CONSTRAINT IF EXISTS jobs_kind_check;
+ALTER TABLE jobs ADD CONSTRAINT jobs_kind_check CHECK (kind IN ('work', 'purchase', 'analysis'));
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS analysis jsonb;
+
+-- Two uploads for one ID at the same time would put the same ID into different audio. An analysis
+-- writes no ID, so it may run next to a marking job of the same work.
+DROP INDEX IF EXISTS jobs_one_open_per_id;
+CREATE UNIQUE INDEX IF NOT EXISTS jobs_one_open_per_id_and_use ON jobs (earmark_id, (kind = 'analysis'))
   WHERE status IN ('uploading', 'queued', 'running');
+
+-- Latest suggestions per work: {"bpm", "key", "tags"}. Private to the owner, never part of the record.
+CREATE TABLE IF NOT EXISTS work_analyses (
+  work_id bigint PRIMARY KEY REFERENCES works(id),
+  analysis jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);

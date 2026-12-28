@@ -1,6 +1,8 @@
 (ns wm.store-api
-  "HTTP routes for purchase IDs and the marking queue (API-store.md, \"Marking jobs\", \"Purchases\")."
-  (:require [wm.jobs :as jobs]
+  "HTTP routes for purchase IDs and the marking queue (API-store.md, \"Marking jobs\", \"Purchases\",
+  \"Analysis\")."
+  (:require [wm.analysis :as analysis]
+            [wm.jobs :as jobs]
             [wm.purchases :as purchases]))
 
 (def ^:private Id [:re #"^\d{1,20}$"])
@@ -12,8 +14,8 @@
    :other-licence [409 "This buyer already has a purchase of this work with another licence."]
    :already-final [409 "This work is already marked and registered. Create a new work for another file."]
    :revoked [409 "This purchase was revoked."]
-   :job-open [409 "A marking job for this ID is already waiting or running."]
-   :too-many-jobs [429 (str "At most " jobs/max-held-per-account " marking jobs at a time. "
+   :job-open [409 "A job of this kind for this ID is already waiting or running."]
+   :too-many-jobs [429 (str "At most " jobs/max-held-per-account " jobs at a time. "
                             "Fetch and delete finished ones, or try again later.")]
    :disk-full [503 "The server is out of space for uploads right now. Try again later."]
    :empty [400 "The upload is empty. Send the audio as the raw request body."]
@@ -53,6 +55,15 @@
     (merge authed {:parameters {:path [:map [:id Id]]
                                 :query (submit-query [:preview {:optional true} :boolean])}
                    :post {:handler (submit system "work")}})]
+   ["/tags" {:get {:handler (fn [_] {:status 200 :body {:tags analysis/vocabulary}})}}]
+   ["/works/:id/analysis"
+    (merge authed {:parameters {:path [:map [:id Id]]}
+                   :get {:handler (fn [r]
+                                    (if-let [a (analysis/own-analysis system (:account-id r) (parse-long (path-param r :id)))]
+                                      {:status 200 :body a}
+                                      (error-response :not-found)))}
+                   :post {:parameters {:query [:map [:name {:optional true} [:string {:max 200}]]]}
+                          :handler (submit system "analysis")}})]
    ["/works/:id/purchases"
     (merge authed {:parameters {:path [:map [:id Id]]}
                    :post {:parameters {:body purchases/NewPurchase}

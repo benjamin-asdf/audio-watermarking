@@ -1,5 +1,6 @@
 (ns wm.jobs
   "Marking queue: uploads wait on disk, one worker marks them, the owner fetches the results.
+  Analyses (wm.analysis) wait in the same queue, behind all marking jobs.
 
   Rows live in Postgres, audio in (:jobs-dir system)/<job id>/: input.<ext>, marked.<flac|wav>,
   preview.mp3. The input goes as soon as the job ends, everything else on DELETE or after 24 h.
@@ -8,6 +9,7 @@
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
             [next.jdbc :as jdbc]
+            [wm.analysis :as analysis]
             [wm.db :as db]
             [wm.uploads :as uploads]
             [wm.works :as works])
@@ -56,17 +58,19 @@
 ;; Submitting
 
 (defn view
-  [{:keys [id status error preview duration peaks]}]
-  (let [done? (= "done" status)]
-    {:id (str id)
-     :status status
-     :error error
-     :files (if done? (cond-> ["marked"] preview (conj "preview")) [])
-     :duration (when done? duration)
-     :peaks (when done? peaks)}))
+  [{:keys [id kind status error preview duration peaks analysis]}]
+  (let [done? (= "done" status)
+        analysis? (= "analysis" kind)]
+    (cond-> {:id (str id)
+             :status status
+             :error error
+             :files (if (and done? (not analysis?)) (cond-> ["marked"] preview (conj "preview")) [])
+             :duration (when done? duration)
+             :peaks (when done? peaks)}
+      (and done? analysis?) (assoc :analysis analysis))))
 
 (defn- target-error
-  "Why this account cannot mark with this ID now, or nil."
+  "Why this account cannot mark with this ID (or analyse this work) now, or nil."
   [{:keys [ds]} account-id kind earmark-id]
   (case kind
     "work" (case (:status (db/q1 ds ["SELECT status FROM works WHERE id = ? AND account_id = ?"
@@ -77,7 +81,9 @@
     "purchase" (let [p (db/q1 ds ["SELECT p.revoked_at FROM purchases p JOIN works w ON w.id = p.work_id
                                    WHERE p.id = ? AND w.account_id = ?" earmark-id account-id])]
                  (cond (nil? p) :not-found
-                       (:revoked-at p) :revoked))))
+                       (:revoked-at p) :revoked))
+    "analysis" (when-not (db/q1 ds ["SELECT 1 AS x FROM works WHERE id = ? AND account_id = ?" earmark-id account-id])
+                 :not-found)))
 
 (defn- reserve!
   "Row for an upload that is about to be written: {:id uuid} or {:error ...}."
@@ -86,7 +92,9 @@
     ;; Uploads of one account wait for each other here, so the limit holds under concurrency.
     (db/q1 tx ["SELECT id FROM accounts WHERE id = ? FOR UPDATE" account-id])
     (if (<= max-held-per-account
-            (:n (db/q1 tx ["SELECT count(*) AS n FROM jobs WHERE account_id = ? AND status <> 'failed'" account-id])))
+            ;; Finished analyses have no files.
+            (:n (db/q1 tx ["SELECT count(*) AS n FROM jobs WHERE account_id = ? AND status <> 'failed'
+                              AND NOT (kind = 'analysis' AND status = 'done')" account-id])))
       {:error :too-many-jobs}
       (or (db/q1 tx ["INSERT INTO jobs (account_id, kind, earmark_id, format, name, preview)
                       VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id"
@@ -114,7 +122,7 @@
           (db/q1 ds ["DELETE FROM jobs WHERE id = ?" id]))))))
 
 (defn submit!
-  "Takes an upload into the queue. target: {:kind \"work\"|\"purchase\" :earmark-id :format :name :preview}.
+  "Takes an upload into the queue. target: {:kind \"work\"|\"purchase\"|\"analysis\" :earmark-id :format :name :preview}.
   Returns {:job view} or {:error :not-found | :already-final | :revoked | :job-open | :too-many-jobs |
   :disk-full | :empty | :too-large}."
   [{:keys [jobs-dir] :as system} account-id {:keys [kind earmark-id] :as target} body]
@@ -184,12 +192,13 @@
 (defn- claim!
   "The oldest waiting job, now 'running', or nil. First deals with jobs that were cut off."
   [{:keys [ds] :as system}]
-  (doseq [{:keys [id]} (db/q ds ["SELECT id FROM jobs WHERE status = 'running' AND attempts >= ?" max-attempts])]
-    (fail! system id (str "Marking was interrupted " max-attempts " times. Please try again.")))
+  (doseq [{:keys [id kind]} (db/q ds ["SELECT id, kind FROM jobs WHERE status = 'running' AND attempts >= ?" max-attempts])]
+    (fail! system id (str (if (= "analysis" kind) "The analysis" "Marking") " was interrupted " max-attempts
+                          " times. Please try again.")))
   (db/q1 ds ["UPDATE jobs SET status = 'queued' WHERE status = 'running'"])
   (db/q1 ds ["UPDATE jobs SET status = 'running', attempts = attempts + 1
               WHERE id = (SELECT id FROM jobs WHERE status = 'queued'
-                          ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+                          ORDER BY kind = 'analysis', created_at LIMIT 1 FOR UPDATE SKIP LOCKED)
               RETURNING *"]))
 
 (defn- payload-hex
@@ -216,6 +225,13 @@
         (refuse! "This server cannot write previews."))
       rep)))
 
+(defn- analyse!
+  "Suggestions for the upload: {:analysis {...} :duration seconds}."
+  [{:keys [analyse] :as system} {:keys [id] :as job}]
+  (when-not analyse
+    (refuse! "Tag suggestions are not set up on this server."))
+  (run-step "Could not analyse this file" analyse (input-file system job) (job-dir system id)))
+
 (defn- finalize-work!
   "Registers the marked file. Refuses if the work was registered with another file in the meantime
   (/embed, desktop app); the same file means an earlier attempt of this job got this far."
@@ -223,6 +239,14 @@
   (works/finalize! system account-id earmark-id {:fingerprint fingerprint :audio-sha256 sha256})
   (when-not (= sha256 (:sha (db/q1 ds ["SELECT audio_sha256 AS sha FROM works WHERE id = ?" earmark-id])))
     (refuse! "This work was registered with another file in the meantime.")))
+
+(defn- finish-analysis!
+  "Stores the result with the work and ends the job, unless its owner deleted it while it ran."
+  [{:keys [ds]} {:keys [id earmark-id]} {:keys [analysis duration]}]
+  (jdbc/with-transaction [tx ds]
+    (when (db/q1 tx ["UPDATE jobs SET status = 'done', duration = ?, analysis = ?, finished_at = now()
+                      WHERE id = ? RETURNING id" duration (db/jsonb analysis) id])
+      (analysis/store! tx earmark-id analysis))))
 
 (defn- finish!
   [{:keys [ds] :as system} {:keys [id kind] :as job} {:keys [duration peaks] :as rep}]
@@ -255,11 +279,12 @@
   (when (db/q1 ds ["SELECT 1 AS x FROM jobs WHERE status IN ('queued', 'running') LIMIT 1"])
     (.acquire embed-lock)
     (let [[job rep] (try (when-let [job (claim! system)]
-                           [job (attempt! system job #(mark! system job))])
+                           [job (attempt! system job #((if (= "analysis" (:kind job)) analyse! mark!) system job))])
                          (finally (.release embed-lock)))]
       (cond
         (nil? job) nil
         (keyword? rep) rep
+        (= "analysis" (:kind job)) (attempt! system job #(do (finish-analysis! system job rep) (delete-files! system (:id job)) :done))
         ;; Without the lock: registering waits for a timestamp server.
         :else (attempt! system job #(do (finish! system job rep) :done))))))
 
@@ -274,7 +299,7 @@
   left behind. Safe to run next to the worker."
   [{:keys [ds ^File jobs-dir] :as system}]
   (doseq [{:keys [id]} (db/q ds ["UPDATE jobs SET status = 'failed', finished_at = now(),
-                                    error = 'The queue was too long: not marked within 24 hours. Please try again.'
+                                    error = 'The queue was too long: not done within 24 hours. Please try again.'
                                   WHERE status = 'queued' AND created_at < now() - interval '24 hours'
                                   RETURNING id"])]
     (delete-files! system id))

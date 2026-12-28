@@ -3,6 +3,7 @@
             [clojure.string :as str]
             [jsonista.core :as json]
             [org.httpkit.server :as http]
+            [wm.analysis :as analysis]
             [wm.api :as api]
             [wm.auth :as auth]
             [wm.db :as db]
@@ -77,6 +78,12 @@
                         {:error "the installed wmark has no preview command, it needs an update"}))
         (throw e)))))
 
+(defn wmark-pcm
+  "Decodes input into plain samples for the tagging service. Returns {:sample-rate :duration :truncated}."
+  [wmark-cmd input output]
+  (let [{:keys [sample_rate duration truncated]} (run-wmark wmark-cmd "pcm" input output)]
+    {:sample-rate sample_rate :duration duration :truncated truncated}))
+
 (defn log-login-link
   "Dev mail transport: prints the magic link instead of sending it."
   [{:keys [email link]}]
@@ -123,6 +130,10 @@
      :detect (partial wmark-detect (env "WM_WMARK_CMD" "wmark"))
      :embed (partial wmark-embed (env "WM_WMARK_CMD" "wmark"))
      :preview (partial wmark-preview (env "WM_WMARK_CMD" "wmark"))
+     ;; Tag suggestions need the service in tagger/ (WM_TAGGER_URL, e.g. http://127.0.0.1:8107);
+     ;; without it analysis jobs fail and everything else works.
+     :analyse (when-let [url (not-empty (env "WM_TAGGER_URL" ""))]
+                (analysis/analyser (partial wmark-pcm (env "WM_WMARK_CMD" "wmark")) url))
      ;; One marking at a time, queued or direct: the box is small.
      :embed-lock (Semaphore. 1)}))
 
