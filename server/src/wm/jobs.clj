@@ -159,12 +159,15 @@
 
 (defn delete!
   "Removes files and row; true if the account had this job. A running engine is not stopped, but its
-  result is thrown away and the work stays unregistered. While the work is being registered the job
-  stays: its marked file is the only one with this ID."
+  result is thrown away and the work stays unregistered. Once the work is (being) registered the job
+  stays until it has finished: its marked file is the only one with this ID."
   [{:keys [ds] :as system} account-id id]
   (when (own ds account-id id)
     ;; Files without a row (a crash in between) are removed by sweep!.
-    (when (db/q1 ds ["DELETE FROM jobs WHERE id = ? AND NOT (status = 'running' AND registering) RETURNING id" id])
+    (when (db/q1 ds ["DELETE FROM jobs j WHERE id = ?
+                        AND NOT (kind = 'work' AND status IN ('queued', 'running')
+                                 AND (registering OR EXISTS (SELECT 1 FROM works WHERE id = j.earmark_id AND status = 'final')))
+                      RETURNING id" id])
       (delete-files! system id))
     true))
 
@@ -198,7 +201,8 @@
   [{:keys [ds] :as system}]
   (doseq [{:keys [id kind]} (db/q ds ["SELECT id, kind FROM jobs WHERE status = 'running' AND attempts >= ?" max-attempts])]
     (fail! system id (str (if (= "analysis" kind) "The analysis" "Marking") " was interrupted " max-attempts
-                          " times. Please try again.")))
+                          " times. Please try again.")
+           {:retry true}))
   (db/q1 ds ["UPDATE jobs SET status = 'queued' WHERE status = 'running'"])
   (db/q1 ds ["UPDATE jobs SET status = 'running', attempts = attempts + 1, registering = false
               WHERE id = (SELECT id FROM jobs WHERE status = 'queued'

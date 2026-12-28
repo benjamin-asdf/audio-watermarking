@@ -44,7 +44,7 @@ impl Audio {
 static MAX_MINUTES: AtomicU64 = AtomicU64::new(f64::INFINITY.to_bits());
 
 /// Limits decoding to tracks of so many minutes that also have no more samples than so many minutes
-/// of 44.1 kHz stereo. Both count: the analysis copy has 44.1 kHz whatever the source has.
+/// of 48 kHz stereo. Both count: the analysis copy has 44.1 kHz whatever the source has.
 pub fn limit_minutes(minutes: f64) {
     MAX_MINUTES.store(minutes.to_bits(), Ordering::Relaxed);
 }
@@ -74,11 +74,11 @@ pub fn decode_up_to(path: &Path, max_seconds: f64) -> Result<Audio> {
 fn decode_with(path: &Path, max_seconds: f64, whole: bool) -> Result<Audio> {
     let minutes = f64::from_bits(MAX_MINUTES.load(Ordering::Relaxed));
     let max_seconds = max_seconds.min(minutes * 60.0);
-    let mut max_samples = minutes * 60.0 * 44_100.0 * 2.0;
+    let mut max_samples = minutes * 60.0 * 48_000.0 * 2.0;
     if !whole && max_seconds.is_finite() {
         max_samples = max_samples.min(PARTIAL_SAMPLES);
     }
-    let too_long = || anyhow!("this track is too long: at most {minutes:.0} minutes can be processed here, less above 48 kHz");
+    let too_long = || anyhow!("this track is too long: at most {minutes:.0} minutes can be processed here, less above 48 kHz or with more than two channels");
     let file = std::fs::File::open(path).with_context(|| format!("cannot open {}", path.display()))?;
     let mss = MediaSourceStream::new(Box::new(file), Default::default());
     let mut hint = Hint::new();
@@ -105,7 +105,9 @@ fn decode_with(path: &Path, max_seconds: f64, whole: bool) -> Result<Audio> {
         .map_err(|e| anyhow!("unsupported codec: {e}"))?;
     let mut channels: Vec<Vec<f32>> = Vec::new();
     let mut sample_rate = params.sample_rate.unwrap_or(0);
-    let announced = params.n_frames.unwrap_or(0) as f64;
+    // The header counts in units of its time base, which in MP4 need not be samples.
+    let announced = params.n_frames.unwrap_or(0) as f64
+        * params.time_base.map_or(1.0, |t| t.numer as f64 / t.denom as f64 * sample_rate as f64);
     let announced_channels = params.channels.map_or(1, |c| c.count()) as f64;
     if whole && (announced * announced_channels > max_samples || (sample_rate > 0 && announced / sample_rate as f64 > max_seconds)) {
         return Err(too_long());

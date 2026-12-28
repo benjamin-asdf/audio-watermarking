@@ -239,6 +239,36 @@
     (is (= 204 (delete)))
     (is (= #{} (files-on-disk)))))
 
+(deftest not-deleted-after-a-crash-during-registration
+  (let [session (t/login! "a@example.org")
+        id (work-job! session)]
+    ;; Registered, but the server stopped before the job was done; it is queued again after the start.
+    (is (= :done (jobs/run-next! t/system)))
+    (db/q1 (:ds t/system) ["UPDATE jobs SET status = 'queued', registering = false WHERE id = ?" (parse-uuid id)])
+    (is (= 204 (:status (t/call :delete (str "/api/jobs/" id) nil session))))
+    (is (= "queued" (:status (job id session))))))
+
+(deftest slow-upload-through-the-route
+  (let [session (t/login! "a@example.org")
+        uri (str "/api/works/" (:work-id (new-work! session)) "/jobs")]
+    (with-redefs [uploads/too-slow? (constantly true)]
+      (let [r (submit! uri session)]
+        (is (= 408 (:status r)))
+        (is (string? (get-in r [:json :error])))))
+    (is (= 202 (:status (submit! uri session))) "the place is free again")))
+
+(deftest one-engine-process-at-a-time
+  (let [dir (.toFile (Files/createTempDirectory "wm-engine" (make-array FileAttribute 0)))
+        script (io/file dir "engine.sh")
+        lock (io/file dir "lock")]
+    (try
+      (spit script (str "#!/bin/sh\nmkdir '" lock "' || { echo '{\"error\":\"two at once\"}'; exit 1; }\n"
+                        "sleep 0.2; rmdir '" lock "'; echo '{\"candidates\":[],\"fingerprint\":[]}'\n"))
+      (.setExecutable script true)
+      (is (= (repeat 4 {:candidates [] :fingerprint []})
+             (mapv deref (mapv (fn [_] (future (main/wmark-detect (str script) "x"))) (range 4)))))
+      (finally (uploads/delete-tree dir)))))
+
 (deftest temporary-failures-say-so
   (let [session (t/login! "a@example.org")
         failed-with (fn [data]

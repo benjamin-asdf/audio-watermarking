@@ -76,12 +76,12 @@ what somebody bought: only a purchase ID answers that, and its match carries the
 - `audio`: `verified`, `audio-differs` or `id-found`, as in `/api/lookup`.
 - `licence` is the full Licence or null. It is read when resolving; only IDs are stored per video.
 - A later `no-mark` report never deletes a stored match.
-- At most 20 matches are taken from a report and returned per video, verified ones first.
+- At most 20 matches are taken from a report and returned per video; the reporting accounts take turns.
 
 ## Marking jobs
 
 Audio is uploaded as the raw request body, at most 300 MB. Marking takes tracks of up to 15 minutes
-(server setting), above 48 kHz proportionally less. Longer files can still be looked up: their first
+(server setting), proportionally less above 48 kHz or with more than two channels. Longer files can still be looked up: their first
 15 minutes are read. Uploads slower than 25 KB/s end with 408.
 
 | Call | Body → result |

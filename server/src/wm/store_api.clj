@@ -19,7 +19,8 @@
                             "Fetch and delete finished ones, or try again later.")]
    :disk-full [503 "The server is out of space for uploads right now. Try again later."]
    :empty [400 "The upload is empty. Send the audio as the raw request body."]
-   :too-large [413 "file too large"]})
+   :too-large [413 "file too large"]
+   :too-slow [408 "The upload was too slow. Try again with a faster connection."]})
 
 (defn- error-response
   [error]

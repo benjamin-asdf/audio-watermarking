@@ -36,7 +36,12 @@
 
 (def engine-deadline-minutes 30)
 
-(defn- run-wmark
+(def ^:private engine-turn
+  "One engine process at a time, whoever needs it: each may take up to 1.5 GB, and the box has no room
+  for two. Fair, so that a lookup waits for one track, not for the whole queue."
+  (Semaphore. 1 true))
+
+(defn- run-wmark*
   "Runs one engine command and returns its JSON report; throws with :error if the engine reports one.
   The deadline keeps a file that hangs the engine from blocking all marking."
   [wmark-cmd & args]
@@ -52,6 +57,12 @@
           (throw (ex-info (str "wmark " (first args) " failed") {:error (:error r)})))
         r)
       (finally (.destroyForcibly p)))))
+
+(defn- run-wmark
+  [wmark-cmd & args]
+  (.acquire ^Semaphore engine-turn)
+  (try (apply run-wmark* wmark-cmd args)
+       (finally (.release ^Semaphore engine-turn))))
 
 (defn wmark-detect
   "Runs the engine CLI on a file. Returns {:candidates [hex ...] :fingerprint [int ...]}."

@@ -325,7 +325,12 @@
         report #(call :post "/api/videos/report" {:url url :candidates %} a)]
     (is (= 20 (count (get-in (report hexes) [:json :matches]))) "from one report")
     (report (drop 20 hexes))
-    (is (= 20 (count (:matches (resolve-one url)))) "and in the answer")))
+    (is (= 20 (count (:matches (resolve-one url)))) "and in the answer")
+    (testing "a later report by somebody else is not crowded out"
+      (let [b (login! "b@example.org")
+            {:keys [work-id payload-hex]} (final-work! b (assoc t/record :title "The real one"))]
+        (call :post "/api/videos/report" {:url url :candidates [payload-hex]} b)
+        (is (some #{work-id} (map :work-id (:matches (resolve-one url)))))))))
 
 (deftest pending-works-are-not-reported
   (let [a (login! "a@example.org")

@@ -174,8 +174,8 @@ install -o earmark -g earmark -m 600 payload-secret /opt/earmark/data/payload-se
   full decrypt + `pg_restore` into a scratch database has not been done yet.
 - **Backup alerting.** A failed nightly run is only visible in `infra/backup-status.sh`.
 - **Memory.** summerfest (-Xmx1024m) and earmark (-Xmx512m) share 3.8 GB without swap. Marking takes tracks
-  of at most 15 minutes (`WMARK_MAX_MINUTES`): peak 1.4 GB for 44.1 kHz stereo to FLAC. Reading takes about
-  0.7 GB. Both can run at once; the unit's `MemoryMax` ends the engine before the box runs out.
+  of at most 15 minutes (`WMARK_MAX_MINUTES`): peak about 1.5 GB for 48 kHz stereo to FLAC. Reading takes about
+  0.7 GB. Only one engine process runs at a time; the unit's `MemoryMax` ends it before the box runs out.
 - **Tagging service.** Needs about 0.8 GB more, which this box does not have to spare. `deploy.sh` does not
   install it (`remote/earmark-tagger.service`); without `WM_TAGGER_URL` tag suggestions answer "not set up".
 - **Upload limit on the linode.** Its nginx (blog repo) still allows 150 MB for `/earmark` and collects

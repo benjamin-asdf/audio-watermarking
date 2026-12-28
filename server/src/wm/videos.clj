@@ -13,7 +13,8 @@
 
 (def ^:private max-matches
   "Tracks shown per video and taken from one report. Reports are claims by anybody with an account:
-  without a limit they could bury a video and make /resolve expensive."
+  without a limit they could make /resolve expensive. The reporting accounts take turns, so that one
+  of them cannot crowd out the others."
   20)
 
 (def ^:private comparisons
@@ -78,9 +79,11 @@
   [{:keys [ds] :as system} id]
   (let [checked (db/q1 ds ["SELECT checked_at FROM checked_videos WHERE video_id = ?" id])
         matches (into [] (keep #(match system %))
-                      (db/q ds ["SELECT earmark_id, audio FROM video_matches
-                                 WHERE video_id = ?
-                                 ORDER BY audio = 'verified' DESC, reported_at, earmark_id LIMIT ?" id max-matches]))]
+                      (db/q ds ["SELECT earmark_id, audio FROM
+                                   (SELECT *, row_number() OVER (PARTITION BY reported_by
+                                      ORDER BY audio = 'verified' DESC, reported_at, earmark_id) AS turn
+                                    FROM video_matches WHERE video_id = ?) m
+                                 ORDER BY turn, audio = 'verified' DESC, reported_at, earmark_id LIMIT ?" id max-matches]))]
     {:video-id id
      :status (cond (seq matches) "detected" checked "no-mark" :else "unknown")
      :checked-at (db/iso-time (:checked-at checked))
