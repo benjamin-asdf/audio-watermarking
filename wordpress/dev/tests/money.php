@@ -54,7 +54,7 @@ echo "Cash on delivery\n";
 $o = $pay( $order( $a, 'creator' ), 'cod' );
 $check( $o->is_paid() && ! $o->get_date_paid(), 'WooCommerce calls the order "processing" without a date of payment' );
 $check( ! Sales::of_order( $o->get_id() ), 'nothing is delivered' );
-$check( false !== strpos( $notes( $o ), 'has not been paid yet' ), 'the order tells the producer' );
+$check( false !== strpos( $notes( $o ), 'Waiting for payment' ), 'the order tells the producer' );
 $check( false !== strpos( $page( $o ), 'as soon as the seller has confirmed your payment' ), 'the buyer sees that the music waits for the payment' );
 $check( false !== strpos( Sales::section_text( $o ), 'as soon as the seller has confirmed your payment' ), 'also in text mails' );
 ob_start();
