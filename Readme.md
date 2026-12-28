@@ -12,8 +12,9 @@ re-recorded, can look it up. Spec and decisions: [SPEC.md](SPEC.md).
 |---|---|
 | `engine/DESIGN.md` | Our clean-room watermark engine: literature, design, status |
 | `engine/bench/` | Benchmark: engines × 10 tracks × 16 attacks (runs on gamelap) |
-| `engine/wmark/` | Rust crate + CLI `wmark embed/detect/preview` (JSON). Currently wraps audiowmark; our own engine replaces its internals |
+| `engine/wmark/` | Rust crate + CLI `wmark embed/detect/preview/pcm` (JSON). Currently wraps audiowmark; our own engine replaces its internals |
 | `server/` | Clojure API: magic-link auth, works registry, payload issuing (HMAC tag), fingerprint match, OpenTimestamps |
+| `tagger/` | Python service that suggests tags, BPM and key ([tagger/README.md](tagger/README.md)), optional |
 | `ui/` | ClojureScript (shadow-cljs, reagent): website and desktop UI |
 | `desktop/` | Tauri 2 shell around the UI and the `wmark` crate |
 | `infra/` | Deploy: Hetzner box behind benjamin-schwerdtner.de/earmark ([infra/README.md](infra/README.md)) |
@@ -33,6 +34,9 @@ pg_ctl -D ~/.local/share/audio-watermarking/pg -o "-p 5439 -k /tmp" -l ~/.local/
 (cd server && WM_CORS_ORIGINS=http://localhost:1430,http://127.0.0.1:1430 \
    WM_WMARK_CMD=$PWD/../engine/wmark/target/release/wmark clojure -M:run)
 (cd server && clojure -M:test)
+
+## tag suggestions: start tagger/ (see its README) and add WM_TAGGER_URL=http://127.0.0.1:8107
+## end to end: python3 server/e2e/analysis.py <base-url> <server-log> <track>...
 
 ## web UI → server/resources/public/js
 (cd ui && npm install && npx shadow-cljs watch app)
@@ -68,10 +72,11 @@ Benchmark (gamelap): `engine/bench/setup-gamelap.sh`, `make-corpus.sh`, `run-all
 | `POST /api/detect` (read a file on the website) | nothing: temp file, deleted before the answer |
 | `POST /api/works/:id/embed` (mark on the website) | nothing: temp files, deleted before the answer goes out |
 | `POST /api/works/:id/jobs`, `POST /api/purchases/:id/jobs` (marking queue) | the upload until the job ends, the marked copy and preview until the client deletes them, each at most about 24 h |
+| `POST /api/works/:id/analysis` (tag suggestions) | the upload until the job ends; the suggestions stay with the work |
 
 The queue lies in Postgres (table `jobs`) and in the directory `WM_JOBS_DIR` (default
 `~/.local/share/audio-watermarking/jobs`, set to mode 700 at start; one directory per database).
-One worker marks one file at a time and shares its lock with `/embed`, which answers 429 while a job
+Analyses wait behind marking jobs. One worker handles one file at a time and shares its lock with `/embed`, which answers 429 while a job
 runs. Jobs cut off by a restart run again, at most 3 times in total. An account can have 5 jobs with
 files on the server, finished ones included until they are deleted or expire. Uploads are refused
 with 503 when the disk has less than 3 GB free.
