@@ -90,3 +90,13 @@ code.secret { display: block; padding: 12px 14px; border: 1px solid var(--line);
 @media (max-width: 34rem) {
   dd.wide { grid-column: 1 / -1; margin-bottom: 8px; }
 }
+/* YouTube check */
+button.minor { padding: 5px 11px; font-size: .88rem; background: transparent; color: var(--accent); }
+.tag { display: inline-block; border-radius: 6px; padding: 1px 8px; font-size: .85rem; }
+.tag.warn { background: var(--warn-bg); color: var(--warn-fg); }
+.youtube li .row { flex-wrap: nowrap; align-items: flex-start; }
+.youtube li button { flex: none; }
+.yt-match { margin: 8px 0; }
+.yt-match dl { margin-top: 6px; }
+.yt-found { color: var(--ok-fg); font-weight: 600; }
+.yt-step { color: var(--accent); }

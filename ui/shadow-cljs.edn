@@ -1,8 +1,11 @@
-{:source-paths ["src"]
+{:source-paths ["src" "test"]
  :dependencies [[reagent "1.2.0"]]
  :jvm-opts ["-Xmx2g"]
  :builds
- {:app {:target :browser
+ {;; npx shadow-cljs compile test && node .shadow-cljs/test.js
+  :test {:target :node-test
+         :output-to ".shadow-cljs/test.js"}
+  :app {:target :browser
         ;; Served by the Clojure server from resources/public, and bundled into the Tauri app.
         :output-dir "../server/resources/public/js"
         :asset-path "js"

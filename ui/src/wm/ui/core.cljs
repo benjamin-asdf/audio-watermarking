@@ -5,7 +5,8 @@
             [wm.ui.api :as api]
             [wm.ui.keys :as keys-ui]
             [wm.ui.licences :as licences]
-            [wm.ui.platform :as platform]))
+            [wm.ui.platform :as platform]
+            [wm.ui.youtube :as youtube]))
 
 (def product "Earmark")
 
@@ -24,6 +25,7 @@
     #"/mark" [:mark]
     #"/licences" [:licences]
     #"/keys" [:keys]
+    #"/youtube" [:youtube]
     #"/w/(\d+)" :>> (fn [[_ id]] [:work id])
     [:not-found]))
 
@@ -505,12 +507,14 @@
       [link "/" [:span.logo product]]
       [:nav
        [link "/" "Look up"]
+       [link "/youtube" "YouTube"]
        (if (api/session) [link "/works" "Your works"] [link "/login" "Sign in"])]]
      (case page
        :read [read-page]
        :login [login-page]
        :works [works-page]
        :mark [mark-page]
+       :youtube [youtube/page {:link link :desktop-app-url desktop-app-url}]
        :work ^{:key arg} [work-page arg]
        :licences [licences/page {:nav (when (api/session) [account-nav :licences])
                                  :sign-in [link "/login" "Sign in"]
