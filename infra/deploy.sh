@@ -31,6 +31,18 @@ if ! remote "cat '$unit'" | cmp -s - "$INFRA_DIR/remote/earmark.service"; then
   remote "chmod 644 '$unit' && systemctl daemon-reload"
 fi
 
+## The same for the nginx location; a config that nginx rejects is taken back.
+snippet=/etc/nginx/snippets/earmark-origin.conf
+if ! remote "cat '$snippet'" | cmp -s - "$INFRA_DIR/remote/origin-earmark.conf"; then
+  echo "==> nginx location changed, reinstalling"
+  rsync -a -e 'ssh -o BatchMode=yes' "$INFRA_DIR/remote/origin-earmark.conf" "$REMOTE_HOST:$snippet.new"
+  remote "cp '$snippet' '$snippet.old' && install -m 644 '$snippet.new' '$snippet' && rm '$snippet.new' &&
+    { nginx -t 2>/dev/null && systemctl reload nginx || { cp '$snippet.old' '$snippet'; echo 'nginx rejected it, old one restored'; exit 1; }; }"
+fi
+## New dependencies are fetched while the old version still runs.
+echo "==> Dependencies"
+remote "cd '$REMOTE_ROOT/code' && runuser -u earmark -- env HOME='$REMOTE_ROOT/home' timeout 300 clojure -P -M:prod >/dev/null"
+
 [ "$RESTART" -eq 1 ] || { echo "==> Skipping restart."; exit 0; }
 
 echo "==> Restart (migrations run on boot; cold start ~30 s)"
