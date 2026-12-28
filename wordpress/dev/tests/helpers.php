@@ -53,6 +53,8 @@ $finish = static function () use ( &$failed ) {
 	exit( $failed ? 1 : 0 );
 };
 
+set_transient( 'earmark_dev_pause', 1, 900 ); // See mu-plugins/earmark-dev-pause.php.
+register_shutdown_function( 'delete_transient', 'earmark_dev_pause' );
 Modules::set( 'purchase_ids', true );
 Modules::set( 'ai', false ); // Its jobs have their own test and would count here.
 $mock( 'plan', array() );

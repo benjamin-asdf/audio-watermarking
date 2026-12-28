@@ -371,6 +371,8 @@ async function editor([, id2]) {
   step('Block editor');
   await admin.goto(shop + '/wp-admin/post-new.php?post_type=page');
   await admin.waitForFunction(() => window.wp?.blocks?.getBlockType('earmark-store/player'));
+  // A block that is inserted before the editor has loaded its post is lost again.
+  await admin.waitForFunction(() => wp.data.select('core/editor').__unstableIsEditorReady() && document.querySelector('iframe[name="editor-canvas"]'), null, {timeout: 60000});
   await admin.evaluate((id) => {
     wp.data.dispatch('core/preferences').set('core/edit-post', 'welcomeGuide', false);
     const block = wp.blocks.createBlock('earmark-store/player', {ids: [id]});
