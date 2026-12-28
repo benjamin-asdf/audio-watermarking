@@ -144,18 +144,18 @@ async function player([id, id2]) {
   const first = page.locator('.earmark-track').first();
   await first.locator('.earmark-play').focus();
   await page.keyboard.press('Enter');
-  await until('playback', 15, () => first.locator('audio').evaluate((a) => !a.paused && a.currentTime > 0.3));
+  await until('playback', 15, () => page.locator('.earmark-bar audio').evaluate((a) => !a.paused && a.currentTime > 0.3));
   check(await first.locator('.earmark-play').getAttribute('aria-label') === `Pause ${title}`, 'Enter plays; the button now says "Pause"');
   await page.keyboard.press('Tab');
   let label = await page.evaluate(() => document.activeElement.className);
   if (!label.includes('earmark-wave')) { await page.keyboard.press('Tab'); label = await page.evaluate(() => document.activeElement.className); }
   check(label.includes('earmark-wave'), 'Tab reaches the waveform');
   await page.keyboard.press('PageUp');
-  check(await first.locator('audio').evaluate((a) => a.currentTime > 29), 'Page Up jumps 30 s');
+  check(await page.locator('.earmark-bar audio').evaluate((a) => a.currentTime > 29), 'Page Up jumps 30 s');
   check(/^0:3\d of 1:15$/.test(await first.locator('.earmark-wave').getAttribute('aria-valuetext')), 'the position is announced');
   await shot(page, '06-playlist-playing');
-  await first.locator('audio').evaluate((a) => { a.currentTime = a.duration - 0.3; });
-  await until('the next track', 15, () => page.locator('.earmark-track').nth(1).locator('audio').evaluate((a) => !a.paused));
+  await page.locator('.earmark-bar audio').evaluate((a) => { a.currentTime = a.duration - 0.3; });
+  await until('the next track', 15, () => page.locator('.earmark-track').nth(1).evaluate((row) => row.classList.contains('is-playing')));
   check(true, 'the playlist goes on with the next track');
   await page.goto(singleUrl);
   check(await page.locator('.earmark-card').count() === 4, 'the shortcode shows one track with four licences');
@@ -242,6 +242,7 @@ async function refund({page, order, audio}) {
 
 async function buyPersonal(id) {
   step('Purchase with purchase IDs');
+  php("Earmark_Store\\Modules::set('purchase_ids', true); Earmark_Store\\Settings::save(array('personal' => false));");
   await admin.goto(`${shop}/wp-admin/post.php?post=${id}&action=edit`);
   await admin.selectOption('#earmark-personal', 'yes');
   await admin.click('#publish');

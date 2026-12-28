@@ -4,7 +4,7 @@
 import {execFileSync} from 'node:child_process';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {check, checkout, finish, login, open, out, phpJson, shop, shot, step, until, wp} from './lib.mjs';
+import {check, checkout, finish, login, open, out, php, phpJson, shop, shot, step, until, wp} from './lib.mjs';
 
 const [api, keyFile, master] = process.argv.slice(2);
 const key = readFileSync(keyFile, 'utf8').trim();
@@ -88,6 +88,7 @@ try {
   console.log('  info licence shown for the track: ' + (found.work.licence?.name || 'none') + '; free text: ' + (found.work.record.license || 'none'));
 
   step('Purchase with purchase IDs');
+  php("Earmark_Store\\Modules::set('purchase_ids', true); Earmark_Store\\Settings::save(array('personal' => false));");
   await admin.goto(`${shop}/wp-admin/post.php?post=${id}&action=edit`);
   await admin.selectOption('#earmark-personal', 'yes');
   await admin.click('#publish');

@@ -39,7 +39,7 @@ const usedWorks = () => [...works.values()].filter((w) => w.status === 'final').
 const overPlan = () => plan.enforced && plan.limit !== null && usedWorks() >= plan.limit;
 function madeUpAnalysis(work) {
   const n = parseInt(sha256(work.id).slice(0, 8), 16), keys = ['D minor', 'A minor', 'C major', 'F# minor', 'Bb major', 'G major'];
-  const pick = (list, i) => list[(n >> i) % list.length];
+  const pick = (list, i) => list[(n >>> i) % list.length];
   return {bpm: 70 + (n % 90), key: keys[n % keys.length],
           tags: Object.entries(vocabulary).flatMap(([category, list]) => [...new Set([pick(list, 3), pick(list, 7)])]
             .map((tag, i) => ({category, tag, score: i ? 0.42 : 0.81})))};

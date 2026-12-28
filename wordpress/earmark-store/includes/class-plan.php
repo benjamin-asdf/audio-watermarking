@@ -120,16 +120,17 @@ class Plan {
 		echo '<section id="earmark-plan"' . ( $waiting ? ' class="earmark-attention"' : '' ) . '><h2>' . esc_html__( 'Your earmark plan', 'earmark-store' );
 		if ( $plan ) {
 			echo ' <span class="earmark-badge">' . esc_html( ucfirst( $plan['name'] ) ) . '</span></h2>';
-			if ( null === $plan['limit'] ) {
+			$limited = $plan['enforced'] && null !== $plan['limit'];
+			if ( ! $limited ) {
 				/* translators: %d: number of tracks */
-				$text = sprintf( _n( '%d marked track, without a limit.', '%d marked tracks, without a limit.', $plan['used'], 'earmark-store' ), $plan['used'] );
+				$text = sprintf( _n( '%d marked track.', '%d marked tracks.', $plan['used'], 'earmark-store' ), $plan['used'] );
 			} else {
 				/* translators: 1: used, 2: allowed number */
 				$text = sprintf( __( '%1$d of %2$d marked tracks used.', 'earmark-store' ), $plan['used'], $plan['limit'] );
 			}
-			echo '<p><label for="earmark-usage">' . esc_html( $text ) . '</label>';
-			if ( $plan['limit'] ) {
-				echo '<br><progress id="earmark-usage" max="' . (int) $plan['limit'] . '" value="' . (int) min( $plan['used'], $plan['limit'] ) . '"></progress>';
+			echo '<p>' . ( $limited ? '<label for="earmark-usage">' . esc_html( $text ) . '</label>' : esc_html( $text ) );
+			if ( $limited ) {
+				echo '<br><progress id="earmark-usage" max="' . (int) max( 1, $plan['limit'] ) . '" value="' . (int) min( $plan['used'], $plan['limit'] ) . '"></progress>';
 			}
 			echo '</p><p>' . esc_html( $plan['purchase_ids'] ? __( 'Purchase IDs: included.', 'earmark-store' ) : __( 'Purchase IDs: not included.', 'earmark-store' ) );
 			if ( ! $plan['enforced'] ) {

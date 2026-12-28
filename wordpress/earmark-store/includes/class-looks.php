@@ -31,7 +31,7 @@ class Looks {
 		return array(
 			'catalogue' => array(
 				'title'   => __( 'Catalogue', 'earmark-store' ),
-				'text'    => __( 'Dark. Filters on the left, covers and tracks on the right. For many tracks.', 'earmark-store' ),
+				'about'   => __( 'Dark. Filters on the left, covers and tracks on the right. For many tracks.', 'earmark-store' ),
 				'bg'      => '#0e1113',
 				'surface' => '#1b2024',
 				'text'    => '#eceff1',
@@ -41,7 +41,7 @@ class Looks {
 			),
 			'beats'     => array(
 				'title'   => __( 'Beat store', 'earmark-store' ),
-				'text'    => __( 'Light and dense. Waveform, BPM, key and price in every row.', 'earmark-store' ),
+				'about'   => __( 'Light and dense. Waveform, BPM, key and price in every row.', 'earmark-store' ),
 				'bg'      => '#f2f4f8',
 				'surface' => '#ffffff',
 				'text'    => '#161a22',
@@ -51,7 +51,7 @@ class Looks {
 			),
 			'artist'    => array(
 				'title'   => __( 'Artist', 'earmark-store' ),
-				'text'    => __( 'Your newest album large, few words. For small catalogues.', 'earmark-store' ),
+				'about'   => __( 'Your newest album large, few words. For small catalogues.', 'earmark-store' ),
 				'bg'      => '#e4e6e1',
 				'surface' => '#f3f4f1',
 				'text'    => '#141614',
@@ -314,7 +314,7 @@ class Looks {
 											<span style="background:<?php echo esc_attr( $values[ $name ] ); ?>"></span>
 										<?php endforeach; ?>
 									</span>
-									<strong><?php echo esc_html( $look['title'] ); ?></strong> <span class="description"><?php echo esc_html( $look['text'] ); ?></span></label>
+									<strong><?php echo esc_html( $look['title'] ); ?></strong> <span class="description"><?php echo esc_html( $look['about'] ); ?></span></label>
 								<div class="earmark-look-values">
 									<?php foreach ( $labels as $name => $label ) : ?>
 										<p><label><input type="color" name="values[<?php echo esc_attr( "$id][$name" ); ?>]" data-name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $values[ $name ] ); ?>" data-default="<?php echo esc_attr( $look[ $name ] ); ?>"> <?php echo esc_html( $label ); ?></label></p>

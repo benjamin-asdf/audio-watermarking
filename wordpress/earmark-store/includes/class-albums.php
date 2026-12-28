@@ -37,6 +37,7 @@ class Albums {
 		add_action( 'manage_' . self::TYPE . '_posts_custom_column', array( __CLASS__, 'column_content' ), 10, 2 );
 		add_action( 'pre_get_posts', array( __CLASS__, 'archive_query' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'edit_hint' ) );
+		add_filter( 'parent_file', array( __CLASS__, 'menu_parent' ) );
 	}
 
 	/**
@@ -66,7 +67,7 @@ class Albums {
 					'item_updated'          => __( 'Saved.', 'earmark-store' ),
 				),
 				'public'          => true,
-				'show_in_menu'    => Admin::PAGE,
+				'show_in_menu'    => false, // Admin::menu() puts it behind the setup page.
 				'show_in_rest'    => false,
 				'has_archive'     => true,
 				'rewrite'         => array(
@@ -361,6 +362,21 @@ class Albums {
 	 */
 	public static function title_hint( $text, $post ) {
 		return self::TYPE === $post->post_type ? __( 'Title of the album or playlist', 'earmark-store' ) : $text;
+	}
+
+	/**
+	 * Keeps our menu open on the screens of albums.
+	 *
+	 * @param string $file Menu.
+	 */
+	public static function menu_parent( $file ) {
+		global $submenu_file;
+		$screen = get_current_screen();
+		if ( ! $screen || self::TYPE !== $screen->post_type ) {
+			return $file;
+		}
+		$submenu_file = 'edit.php?post_type=' . self::TYPE; // phpcs:ignore WordPress.WP.GlobalVariablesOverride -- the only way to mark the entry.
+		return Admin::PAGE;
 	}
 
 	/**

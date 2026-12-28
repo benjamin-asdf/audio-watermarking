@@ -35,6 +35,9 @@ class Admin {
 		add_menu_page( __( 'Earmark', 'earmark-store' ), __( 'Earmark', 'earmark-store' ), self::CAPABILITY, self::PAGE, array( __CLASS__, 'page' ), 'dashicons-format-audio', 56 );
 		add_submenu_page( self::PAGE, __( 'Setup', 'earmark-store' ), __( 'Setup', 'earmark-store' ), self::CAPABILITY, self::PAGE, array( __CLASS__, 'page' ) );
 		add_submenu_page( self::PAGE, __( 'Add track', 'earmark-store' ), __( 'Add track', 'earmark-store' ), 'edit_products', 'post-new.php?post_type=product&earmark_track=1' );
+		if ( Modules::is_on( 'albums' ) ) {
+			add_submenu_page( self::PAGE, __( 'Albums', 'earmark-store' ), __( 'Albums', 'earmark-store' ), 'edit_products', 'edit.php?post_type=' . Albums::TYPE );
+		}
 		if ( Modules::is_on( 'ai' ) ) {
 			$waiting = Analysis::count( 'ready' );
 			$title   = __( 'Tag suggestions', 'earmark-store' );
@@ -139,7 +142,12 @@ class Admin {
 		<div class="wrap earmark-setup">
 			<h1><?php esc_html_e( 'Earmark: sell your music', 'earmark-store' ); ?></h1>
 			<?php self::problems(); ?>
-			<?php Plan::section(); ?>
+			<?php
+			$waiting = (bool) Plan::waiting();
+			if ( $waiting ) {
+				Plan::section();
+			}
+			?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="earmark_save_setup">
 				<?php wp_nonce_field( 'earmark_save_setup' ); ?>
@@ -235,6 +243,11 @@ class Admin {
 					<a class="button" href="<?php echo esc_url( admin_url( 'post-new.php?post_type=product&earmark_track=1' ) ); ?>"><?php esc_html_e( 'Add a track', 'earmark-store' ); ?></a>
 				</p>
 			</form>
+			<?php
+			if ( ! $waiting ) {
+				Plan::section();
+			}
+			?>
 			<section>
 				<h2><?php esc_html_e( 'Show your music', 'earmark-store' ); ?></h2>
 				<p>
