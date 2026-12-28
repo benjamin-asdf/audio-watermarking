@@ -6,6 +6,8 @@
 
 pub mod audio;
 pub mod earmark;
+#[cfg(feature = "preview")]
+pub mod preview;
 
 use anyhow::{bail, Result};
 use serde::Serialize;

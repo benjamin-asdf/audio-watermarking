@@ -5,6 +5,11 @@ edition = "2021"
 license = "AGPL-3.0-or-later"
 description = "Embed/detect Earmark watermarks: own engine, pure Rust audio I/O, JSON on stdout"
 
+[features]
+default = ["preview"]
+## MP3 previews (LAME, compiled from the C sources in the crate; needs a C compiler).
+preview = ["dep:mp3lame-encoder"]
+
 [dependencies]
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
@@ -16,3 +21,4 @@ symphonia = { version = "0.5", features = ["all"] }
 rubato = "0.16"
 flacenc = "0.5"
 rusty-chromaprint = "0.3"
+mp3lame-encoder = { version = "0.3", optional = true }
