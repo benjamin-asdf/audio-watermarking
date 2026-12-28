@@ -3,6 +3,7 @@
 
 use anyhow::{anyhow, bail, Context, Result};
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use symphonia::core::audio::SampleBuffer;
 use symphonia::core::codecs::{DecoderOptions, CODEC_TYPE_OPUS};
 use symphonia::core::errors::Error as SymErr;
@@ -25,12 +26,36 @@ impl Audio {
     }
 
     pub fn mono(&self) -> Vec<f32> {
+        self.mono_start(usize::MAX)
+    }
+
+    /// The first `samples` samples as mono.
+    pub fn mono_start(&self, samples: usize) -> Vec<f32> {
         let n = self.channels.len() as f32;
-        (0..self.channels[0].len()).map(|i| self.channels.iter().map(|c| c[i]).sum::<f32>() / n).collect()
+        (0..self.channels[0].len().min(samples)).map(|i| self.channels.iter().map(|c| c[i]).sum::<f32>() / n).collect()
     }
 }
 
+/// Most samples (all channels together) `decode` accepts; more is an error. Unlimited by default.
+/// The server sets it (`WMARK_MAX_MINUTES`), because memory grows with the decoded length, which a
+/// limit on the file size does not bound for compressed files.
+static MAX_SAMPLES: AtomicU64 = AtomicU64::new(u64::MAX);
+
+/// Limits `decode` to so many minutes of 44.1 kHz stereo, or as many samples in other formats.
+pub fn limit_minutes(minutes: f64) {
+    MAX_SAMPLES.store((minutes * 60.0 * 44_100.0 * 2.0) as u64, Ordering::Relaxed);
+}
+
 pub fn decode(path: &Path) -> Result<Audio> {
+    decode_up_to(path, f64::INFINITY)
+}
+
+fn too_long(max_samples: u64) -> anyhow::Error {
+    anyhow!("this track is too long: at most {:.0} minutes of 44.1 kHz stereo can be processed here", max_samples as f64 / (60.0 * 44_100.0 * 2.0))
+}
+
+/// Like `decode`, but stops after about `max_seconds`, so a file of many hours stays cheap.
+pub fn decode_up_to(path: &Path, max_seconds: f64) -> Result<Audio> {
     let file = std::fs::File::open(path).with_context(|| format!("cannot open {}", path.display()))?;
     let mss = MediaSourceStream::new(Box::new(file), Default::default());
     let mut hint = Hint::new();
@@ -57,6 +82,12 @@ pub fn decode(path: &Path) -> Result<Audio> {
         .map_err(|e| anyhow!("unsupported codec: {e}"))?;
     let mut channels: Vec<Vec<f32>> = Vec::new();
     let mut sample_rate = params.sample_rate.unwrap_or(0);
+    // A file read only in part is bounded by max_seconds already.
+    let max_samples = if max_seconds.is_finite() { u64::MAX } else { MAX_SAMPLES.load(Ordering::Relaxed) };
+    let announced = params.n_frames.unwrap_or(0);
+    if announced.saturating_mul(params.channels.map_or(1, |c| c.count()) as u64) > max_samples {
+        return Err(too_long(max_samples));
+    }
     loop {
         let packet = match format.next_packet() {
             Ok(p) => p,
@@ -77,12 +108,21 @@ pub fn decode(path: &Path) -> Result<Audio> {
         sample_rate = spec.rate;
         let ch = spec.channels.count();
         if channels.is_empty() {
-            channels = vec![Vec::new(); ch];
+            // Reserving avoids the doubling of growing vectors. The header may lie, so not more than
+            // an hour is taken on trust.
+            let expected = announced.min((max_seconds.min(3600.0) * sample_rate as f64) as u64) as usize;
+            channels = (0..ch).map(|_| Vec::with_capacity(expected)).collect();
         }
         let mut sb = SampleBuffer::<f32>::new(buf.capacity() as u64, spec);
         sb.copy_interleaved_ref(buf);
         for (i, s) in sb.samples().iter().enumerate() {
             channels[i % ch].push(*s);
+        }
+        if (channels[0].len() * channels.len()) as u64 > max_samples {
+            return Err(too_long(max_samples));
+        }
+        if channels[0].len() as f64 >= max_seconds * sample_rate as f64 {
+            break;
         }
     }
     if channels.is_empty() || channels[0].is_empty() || sample_rate == 0 {
@@ -153,11 +193,13 @@ pub fn write(path: &Path, channels: &[Vec<f32>], sample_rate: u32, bits: u32) ->
             let samples: Vec<i32> = interleaved().collect();
             let config = flacenc::config::Encoder::default().into_verified().map_err(|e| anyhow!("flac config: {e:?}"))?;
             let source = flacenc::source::MemSource::from_samples(&samples, channels.len(), bits as usize, sample_rate as usize);
+            drop(samples);
             let stream = flacenc::encode_with_fixed_block_size(&config, source, config.block_size)
                 .map_err(|e| anyhow!("flac encode: {e:?}"))?;
             let mut sink = flacenc::bitsink::ByteSink::new();
             stream.write(&mut sink).map_err(|e| anyhow!("flac write: {e:?}"))?;
-            let mut bytes = sink.as_slice().to_vec();
+            drop(stream);
+            let mut bytes = sink.into_inner();
             // flacenc puts the (shorter) last frame's size into STREAMINFO's minimum block size.
             // In a fixed-blocksize stream the last block does not count; with the wrong minimum,
             // decoders (symphonia, `flac -t`) miscount sample numbers. Set min = max.

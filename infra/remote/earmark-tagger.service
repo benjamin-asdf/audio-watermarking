@@ -1,0 +1,29 @@
+## Tagging service (tagger/), not installed by the bootstrap or deploy scripts yet. Needs about 1 GB of
+## free RAM, see tagger/README.md. The server finds it through WM_TAGGER_URL=http://127.0.0.1:8107.
+[Unit]
+Description=Earmark tagging service
+After=network.target
+
+[Service]
+Type=simple
+User=earmark
+Group=earmark
+WorkingDirectory=/opt/earmark/tagger
+Environment=TAGGER_HOST=127.0.0.1
+Environment=TAGGER_PORT=8107
+Environment=TAGGER_THREADS=2
+Environment=MALLOC_ARENA_MAX=2
+Environment=HF_HUB_OFFLINE=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/earmark/tagger/.venv/bin/python service.py
+Restart=always
+RestartSec=5
+MemoryMax=1G
+Nice=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

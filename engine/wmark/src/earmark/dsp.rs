@@ -193,9 +193,19 @@ pub fn resynth(x: &[f32], n_fft: usize, hop: usize, mut gain: impl FnMut(usize, 
     let mut spec: Vec<Complex32> = fwd.make_output_vec();
     let frames = frame_count(x.len(), n_fft, hop);
     let half = n_fft / 2;
-    let len = frames * hop + n_fft;
-    let mut acc = vec![0f64; len];
-    let mut norm = vec![0f64; len];
+    // Sums for the positions t * hop .. t * hop + n_fft only: once frame t is added, its first hop
+    // positions are final and move to the output. (Whole-track f64 sums took 16 bytes per sample.)
+    let mut acc = vec![0f64; n_fft];
+    let mut norm = vec![0f64; n_fft];
+    let mut out: Vec<f32> = Vec::with_capacity(x.len());
+    // Padded coordinates start n_fft/2 before the signal.
+    let mut emit = |start: usize, acc: &[f64], norm: &[f64]| {
+        for (i, (a, n)) in acc.iter().zip(norm).enumerate() {
+            if start + i >= half && out.len() < x.len() {
+                out.push(if *n > 1e-10 { (a / n) as f32 } else { 0.0 });
+            }
+        }
+    };
     for t in 0..frames {
         frame(x, t, n_fft, hop, &win, &mut buf);
         fwd.process(&mut buf, &mut spec).unwrap();
@@ -210,18 +220,18 @@ pub fn resynth(x: &[f32], n_fft: usize, hop: usize, mut gain: impl FnMut(usize, 
         spec[half].im = 0.0;
         inv.process(&mut spec, &mut buf).unwrap();
         for i in 0..n_fft {
-            let p = t * hop + i;
-            acc[p] += (buf[i] / n_fft as f32 * win[i]) as f64;
-            norm[p] += (win[i] * win[i]) as f64;
+            acc[i] += (buf[i] / n_fft as f32 * win[i]) as f64;
+            norm[i] += (win[i] * win[i]) as f64;
+        }
+        emit(t * hop, &acc[..hop], &norm[..hop]);
+        for sums in [&mut acc, &mut norm] {
+            sums.copy_within(hop.., 0);
+            sums[n_fft - hop..].fill(0.0);
         }
     }
-    // Padded coordinates start n_fft/2 before the signal.
-    (0..x.len())
-        .map(|i| {
-            let p = i + half;
-            if norm[p] > 1e-10 { (acc[p] / norm[p]) as f32 } else { 0.0 }
-        })
-        .collect()
+    emit(frames * hop, &acc, &norm);
+    out.resize(x.len(), 0.0);
+    out
 }
 
 #[cfg(test)]

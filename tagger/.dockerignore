@@ -1,0 +1,5 @@
+*
+!requirements.txt
+!models/clap-audio.safetensors
+!*.py
+!tags.npz

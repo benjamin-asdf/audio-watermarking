@@ -26,7 +26,7 @@
   (spit out (str "PREVIEW " (slurp in)))
   {:duration 12.5 :peaks [0.1 1.0]})
 
-(defn- with-queue
+(defn with-queue
   [t]
   (let [dir (.toFile (Files/createTempDirectory "wm-jobs-test" (make-array FileAttribute 0)))]
     (try
@@ -37,7 +37,7 @@
 
 (use-fixtures :each t/reset-db with-queue)
 
-(defn- submit!
+(defn submit!
   ([uri session] (submit! uri session "audio"))
   ([uri session ^String data]
    (let [[path query] (str/split uri #"\?" 2)
@@ -46,16 +46,16 @@
                                     :body (io/input-stream (.getBytes data))})]
      (assoc r :json (json/read-value (slurp (:body r)) json/keyword-keys-object-mapper)))))
 
-(defn- new-work! [session] (:json (t/call :post "/api/works" t/record session)))
+(defn new-work! [session] (:json (t/call :post "/api/works" t/record session)))
 
-(defn- work-job!
+(defn work-job!
   "Queues a job for a new work and returns its id."
   [session]
   (get-in (submit! (str "/api/works/" (:work-id (new-work! session)) "/jobs") session) [:json :id]))
 
-(defn- job [id session] (:json (t/call :get (str "/api/jobs/" id) nil session)))
+(defn job [id session] (:json (t/call :get (str "/api/jobs/" id) nil session)))
 
-(defn- files-on-disk []
+(defn files-on-disk []
   (->> (file-seq (:jobs-dir t/system)) (filter #(.isFile ^java.io.File %)) (map #(.getName ^java.io.File %)) set))
 
 (defn- wait-until [f]

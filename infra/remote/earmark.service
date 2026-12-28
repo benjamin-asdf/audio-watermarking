@@ -17,6 +17,8 @@ Environment=WM_ENGINE=earmark
 ## Plan limits (Readme.md, "Plans"): off unless this is "true".
 Environment=WM_ENFORCE_PLANS=false
 Environment=WM_WMARK_CMD=/opt/earmark/bin/wmark
+## Longest track, in minutes of 44.1 kHz stereo: the engine needs about 90 MB of RAM per minute.
+Environment=WMARK_MAX_MINUTES=15
 Environment=WM_SECRET_FILE=/opt/earmark/data/payload-secret
 ## Login mail via mail.benjamin-schwerdtner.de (~/repos/ftlm-mail), submission port 587.
 Environment=WM_SMTP_HOST=mail.benjamin-schwerdtner.de

@@ -24,6 +24,7 @@ pub fn plan(mono: &[f32], payload: &[u8], strength: f32) -> Plan {
     let (frames, rows) = dsp::power_rows(mono, N_FFT, HOP, BIN_LO, bin_hi);
     let pooling = dsp::cell_pooling(n_f, 1.0, N_FFT / 2 + 1);
     let e = dsp::log_cells(&rows, frames, BIN_LO, &pooling);
+    drop(rows);
     let fpt = TU / HOP;
     let n_tc = n.div_ceil(TU);
     let e_cell: Vec<f32> = (0..n_tc)
@@ -35,6 +36,7 @@ pub fn plan(mono: &[f32], payload: &[u8], strength: f32) -> Plan {
             })
         })
         .collect();
+    drop(e);
     let host = dsp::whiten(&e_cell, n_tc, n_f, 1, false);
 
     let mut delta = vec![0f32; n_tc * n_f];

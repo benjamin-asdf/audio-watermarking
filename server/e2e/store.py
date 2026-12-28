@@ -152,4 +152,5 @@ def main():
     check("revoked key is refused", call("GET", "/api/me/works", token=token)[0] == 401)
 
 
-main()
+if __name__ == "__main__":
+    main()

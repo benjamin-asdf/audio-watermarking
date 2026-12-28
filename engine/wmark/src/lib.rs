@@ -6,6 +6,7 @@
 
 pub mod audio;
 pub mod earmark;
+pub mod pcm;
 #[cfg(feature = "preview")]
 pub mod preview;
 
@@ -52,14 +53,16 @@ pub fn valid_payload(p: &str) -> bool {
 }
 
 fn sha256_file(path: &Path) -> Result<String> {
-    let bytes = std::fs::read(path)?;
-    Ok(Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect())
+    let mut hasher = Sha256::new();
+    std::io::copy(&mut std::fs::File::open(path)?, &mut hasher)?;
+    Ok(hasher.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
 fn analysis_copy(a: &audio::Audio, max_seconds: Option<f64>) -> Result<Vec<f32>> {
-    let mut mono = a.mono();
-    if let Some(s) = max_seconds {
-        mono.truncate((s * a.sample_rate as f64) as usize);
+    let samples = max_seconds.map_or(usize::MAX, |s| (s * a.sample_rate as f64) as usize);
+    let mono = a.mono_start(samples);
+    if a.sample_rate == earmark::SR as u32 {
+        return Ok(mono);
     }
     audio::resample(&mono, a.sample_rate, earmark::SR as u32)
 }
@@ -76,10 +79,15 @@ pub fn embed(input: &Path, output: &Path, payload: &str) -> Result<EmbedReport> 
         bail!("payload must be {} hex digits", earmark::PAYLOAD_BITS / 4);
     }
     let payload = payload.to_ascii_lowercase();
-    let src = audio::decode(input)?;
-    let (plan, strength, pilot_z) = earmark::embed::plan_adaptive(&analysis_copy(&src, None)?, &earmark::bits_from_hex(&payload).unwrap());
-    let marked: Vec<Vec<f32>> = src.channels.iter().map(|c| earmark::embed::apply(&plan, c, src.sample_rate)).collect();
-    audio::write(output, &marked, src.sample_rate, src.bits.unwrap_or(24))?;
+    // Whole tracks are held in memory, so each copy is replaced or dropped as soon as it is done.
+    let mut track = audio::decode(input)?;
+    let (plan, strength, pilot_z) = earmark::embed::plan_adaptive(&analysis_copy(&track, None)?, &earmark::bits_from_hex(&payload).unwrap());
+    for channel in &mut track.channels {
+        *channel = earmark::embed::apply(&plan, channel, track.sample_rate);
+    }
+    drop(plan);
+    audio::write(output, &track.channels, track.sample_rate, track.bits.unwrap_or(24))?;
+    drop(track);
 
     let check = audio::decode(output)?;
     let verified = candidates(&check)?.iter().any(|c| c.payload == payload);
