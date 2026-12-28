@@ -11,7 +11,7 @@
   []
   (some? (tauri)))
 
-(defn- invoke
+(defn invoke
   [cmd args]
   (.invoke (.-core (tauri)) cmd (clj->js args)))
 

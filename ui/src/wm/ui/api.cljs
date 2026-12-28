@@ -52,6 +52,20 @@
   [candidates fingerprint]
   (request :post "/api/lookup" {:json {:candidates candidates :fingerprint fingerprint}}))
 
+(defn resolve-videos
+  "Stored results for YouTube links, at most 100 per call."
+  [urls]
+  (request :post "/api/resolve" {:json {:urls urls}}))
+
+(defn report-video
+  [url candidates fingerprint]
+  (request :post "/api/videos/report" {:json {:url url :candidates candidates :fingerprint fingerprint}}))
+
+(defn public-url
+  "Absolute address of a page or API path on the server."
+  [path]
+  (.-href (js/URL. (str (api-root) path) js/document.baseURI)))
+
 (defn request-login
   "With device? (desktop app) the answer carries {:poll :code} to wait for the browser confirmation."
   [email & [device?]]

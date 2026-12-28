@@ -3,7 +3,8 @@
             [reagent.core :as r]
             [reagent.dom.client :as rdc]
             [wm.ui.api :as api]
-            [wm.ui.platform :as platform]))
+            [wm.ui.platform :as platform]
+            [wm.ui.youtube :as youtube]))
 
 (def product "Earmark")
 
@@ -20,6 +21,7 @@
     #"/login" [:login]
     #"/works" [:works]
     #"/mark" [:mark]
+    #"/youtube" [:youtube]
     #"/w/(\d+)" :>> (fn [[_ id]] [:work id])
     [:not-found]))
 
@@ -480,12 +482,14 @@
       [link "/" [:span.logo product]]
       [:nav
        [link "/" "Look up"]
+       [link "/youtube" "YouTube"]
        (if (api/session) [link "/works" "Your works"] [link "/login" "Sign in"])]]
      (case page
        :read [read-page]
        :login [login-page]
        :works [works-page]
        :mark [mark-page]
+       :youtube [youtube/page {:link link :desktop-app-url desktop-app-url}]
        :work ^{:key arg} [work-page arg]
        [:main [:h1 "Not found"] [link "/" "Home"]])
      ;; AGPL section 13: users of the hosted service get a link to its source.

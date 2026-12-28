@@ -58,3 +58,13 @@ footer { margin-top: 64px; padding-bottom: 32px; }
 details.small { margin-top: 4px; }
 details.small summary { cursor: pointer; width: max-content; }
 details.small p { margin: 6px 0 0; }
+/* YouTube check */
+button.minor { padding: 5px 11px; font-size: .88rem; background: transparent; color: var(--accent); }
+.tag { display: inline-block; border-radius: 6px; padding: 1px 8px; font-size: .85rem; }
+.tag.warn { background: var(--warn-bg); color: var(--warn-fg); }
+.youtube li .row { flex-wrap: nowrap; align-items: flex-start; }
+.youtube li button { flex: none; }
+.yt-match { margin: 8px 0; }
+.yt-match dl { margin-top: 6px; }
+.yt-found { color: var(--ok-fg); font-weight: 600; }
+.yt-step { color: var(--accent); }

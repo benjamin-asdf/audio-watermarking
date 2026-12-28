@@ -45,6 +45,11 @@ ui/build-desktop.sh                  # UI into desktop/dist (EARMARK_API=… for
 ## headless end-to-end test of the real app (Docker: WebKitGTK + Xvfb + tauri-driver):
 ## read a clip by drop; with a WAV and SERVER_LOG also sign in, mark by drop, register
 SERVER_LOG=<dev server log> desktop/e2e/run.sh <clip.mp3> [<track.wav>]
+## YouTube check, nothing is downloaded from YouTube: fake yt-dlp and a mock server on :8104
+(cd desktop/src-tauri && cargo test --release)          # needs ffmpeg
+(cd ui && npx shadow-cljs compile test && node .shadow-cljs/test.js)
+desktop/e2e/run-youtube.sh                              # the real app, headless in Docker
+(cd ui && npx shadow-cljs release app) && PLAYWRIGHT=<playwright-core dir> node desktop/e2e/web.mjs
 ```
 
 Benchmark (gamelap): `engine/bench/setup-gamelap.sh`, `make-corpus.sh`, `run-all.sh`, then

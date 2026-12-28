@@ -33,7 +33,8 @@ pub struct Limits {
     pub time: Duration,
 }
 
-/// The decoded audio is held in memory (about 1.3 GB for an hour), hence the length limit.
+/// The decoded audio is held in memory (measured: 2.2 GB at the peak for an hour, 0.4 GB for 4 min),
+/// hence the length limit.
 pub const LIMITS: Limits = Limits { bytes: 80 * 1024 * 1024, minutes: 60, time: Duration::from_secs(600) };
 
 /// What went wrong, as shown per link. `kind` lets the UI tell a cancel from an error.

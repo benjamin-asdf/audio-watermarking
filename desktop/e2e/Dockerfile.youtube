@@ -1,0 +1,3 @@
+## Adds xdotool (native file dialogs, closing the window) to the runtime of the other desktop tests.
+FROM earmark-desktop-e2e
+RUN pacman -Sy --noconfirm --needed xdotool && pacman -Scc --noconfirm
