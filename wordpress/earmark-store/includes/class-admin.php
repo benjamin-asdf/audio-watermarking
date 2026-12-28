@@ -187,7 +187,7 @@ class Admin {
 					<h2><?php esc_html_e( '2. About you', 'earmark-store' ); ?></h2>
 					<p>
 						<label for="earmark-artist"><?php esc_html_e( 'Artist name', 'earmark-store' ); ?></label>
-						<input type="text" id="earmark-artist" name="artist" maxlength="200" class="regular-text" value="<?php echo esc_attr( $settings['artist'] ); ?>" placeholder="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>">
+						<input type="text" id="earmark-artist" name="artist" maxlength="200" class="regular-text" value="<?php echo esc_attr( $settings['artist'] ); ?>" placeholder="<?php echo esc_attr( Track::site_name() ); ?>">
 						<span class="description"><?php esc_html_e( 'Can be changed for single tracks.', 'earmark-store' ); ?></span>
 					</p>
 					<p>
@@ -219,7 +219,7 @@ class Admin {
 					<?php if ( Modules::is_on( 'purchase_ids' ) ) : ?>
 					<p>
 						<label><input type="checkbox" name="personal" value="1" <?php checked( $settings['personal'] ); ?>> <strong><?php esc_html_e( 'Give every buyer a personal copy', 'earmark-store' ); ?></strong></label><br>
-						<span class="description"><?php esc_html_e( 'Off: all buyers of a track get the same file, right after payment. On: each buyer gets a file with its own ID, so you can tell which copy turned up somewhere. The buyer waits a few minutes for it. earmark never learns who the buyer is.', 'earmark-store' ); ?></span>
+						<span class="description"><?php esc_html_e( 'Off: all buyers of a track get the same file, right after payment. On: each buyer gets a file with its own ID, so you can tell which copy turned up somewhere. The buyer waits a few minutes for it. Buyers of a free licence (price 0) always get the shared file, so that robots cannot fill your web space. earmark never learns who the buyer is.', 'earmark-store' ); ?></span>
 					</p>
 					<?php endif; ?>
 				</section>
