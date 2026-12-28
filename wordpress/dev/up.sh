@@ -28,7 +28,7 @@ wait_for() { ## seconds, what, command…
 }
 wait_for 120 "WordPress files" docker exec earmark-wp-cli test -f /var/www/html/wp-config.php
 wait_for 120 "the database" docker exec earmark-wp-db healthcheck.sh --connect --innodb_initialized
-[ -n "${COMPOSE_FILE:-}" ] || wait_for 60 "the mock API" curl -sf http://localhost:8112/api/tags
+case ${COMPOSE_FILE:-} in *compose.real.yml*) ;; *) wait_for 60 "the mock API" curl -sf http://localhost:8112/api/tags ;; esac
 
 if ! ./wp.sh core is-installed 2>/dev/null; then
   ## The password comes from stdin; WP-CLI echoes it, so the output is dropped.
