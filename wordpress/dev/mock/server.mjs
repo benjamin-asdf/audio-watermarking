@@ -20,7 +20,7 @@ import {join} from 'node:path';
 const run = promisify(execFile);
 const storeKey = readFileSync('/run/keys/store', 'utf8').trim();
 const readKey = readFileSync('/run/keys/read', 'utf8').trim();
-const base = process.env.MOCK_PUBLIC_URL || 'http://mock:8106';
+const base = process.env.MOCK_PUBLIC_URL || 'http://mock:8112';
 const MAX_UPLOAD = 300 * 1024 * 1024;
 
 const works = new Map(), purchases = new Map(), jobs = new Map();
@@ -251,4 +251,4 @@ createServer((req, res) => {
     console.log('ERROR', req.method, req.url, e.message);
     if (!res.headersSent) err(res, 500, 'internal error'); else res.destroy();
   });
-}).listen(8106);
+}).listen(8112);

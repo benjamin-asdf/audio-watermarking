@@ -17,7 +17,7 @@ services:
   web:
     image: nginx:1.29-alpine
     container_name: earmark-wp-web
-    ports: ["127.0.0.1:8105:8105", "127.0.0.1:8106:8106"]
+    ports: ["127.0.0.1:8105:8105", "127.0.0.1:8112:8112"]
     volumes:
       - earmark-wp-html:/var/www/html
       - ../earmark-store:/var/www/html/wp-content/plugins/earmark-store:ro
@@ -37,7 +37,7 @@ services:
       WORDPRESS_CONFIG_EXTRA: |
         define( 'WP_DEBUG_DISPLAY', false );
         define( 'WP_DEBUG_LOG', '/tmp/wp-debug.log' );
-        define( 'EARMARK_STORE_API_URL', 'http://localhost:8106' );
+        define( 'EARMARK_STORE_API_URL', 'http://localhost:8112' );
         define( 'EARMARK_STORE_ALLOW_HTTP', true );
     volumes: &wp-volumes
       - earmark-wp-html:/var/www/html
@@ -52,7 +52,7 @@ services:
     container_name: earmark-wp-mock
     network_mode: service:web
     environment:
-      MOCK_PUBLIC_URL: http://localhost:8106
+      MOCK_PUBLIC_URL: http://localhost:8112
     volumes:
       - ${EARMARK_WP_STATE}/api:/run/keys:ro
     depends_on: [web]

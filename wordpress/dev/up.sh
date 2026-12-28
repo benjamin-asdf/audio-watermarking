@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-## Starts the test shop on http://localhost:8105 (WordPress, WooCommerce, mock API on :8106).
+## Starts the test shop on http://localhost:8105 (WordPress, WooCommerce, mock API on :8112).
 ## Generated passwords and keys go to $EARMARK_WP_STATE (default ~/.cache/earmark-wp), mode 700.
 set -euo pipefail
 cd "$(dirname "$0")"

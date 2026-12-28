@@ -9,7 +9,7 @@ import {chromium} from 'playwright-core';
 export const here = dirname(fileURLToPath(import.meta.url));
 export const out = join(here, 'out');
 export const shop = 'http://localhost:8105';
-export const api = 'http://localhost:8106';
+export const api = 'http://localhost:8112';
 const state = process.env.EARMARK_WP_STATE || join(homedir(), '.cache/earmark-wp');
 export const secret = (name) => readFileSync(join(state, name), 'utf8').trim();
 mkdirSync(out, {recursive: true});
