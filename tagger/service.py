@@ -49,7 +49,7 @@ class Analyser:
 
     def analyse(self, samples):
         wave = np.frombuffer(samples, dtype="<i2").astype(np.float32) / 32768
-        return {**self.tempo_and_key(wave), "tags": self.suggester.tags(wave, RATE)}
+        return {**self.tempo_and_key(wave), "tags": self.suggester.suggestions(wave, RATE)}
 
 
 def return_memory():
@@ -95,17 +95,25 @@ class Handler(BaseHTTPRequestHandler):
             raise Refused(422, "the track is shorter than a second")
         return int(length)
 
+    def discard_body(self):
+        """Closing with unread data resets the connection, and the client may never see the answer."""
+        length = self.headers.get("Content-Length", "")
+        left = min(int(length), MAX_BYTES) if length.isascii() and length.isdigit() else 0
+        while left > 0 and (chunk := self.rfile.read(min(left, 1 << 16))):
+            left -= len(chunk)
+
     def do_GET(self):
         self.answer(*((200, {"status": "ok"}) if self.path == "/health" else (404, {"error": "not found"})))
 
     def do_POST(self):
-        start = time.perf_counter()
+        start, unread = time.perf_counter(), True
         try:
             length = self.body_length()
             # The body is read under the lock, so waiting requests cost no memory.
             if not self.one_at_a_time.acquire(timeout=QUEUE_TIMEOUT_SECONDS):
                 raise Refused(503, "busy")
             try:
+                unread = False
                 samples = self.rfile.read(length)
                 if len(samples) != length:
                     raise Refused(400, "the upload was cut off")
@@ -117,7 +125,12 @@ class Handler(BaseHTTPRequestHandler):
             self.answer(200, result)
             print(f"analysed {length / 2 / RATE:.0f} s of audio in {time.perf_counter() - start:.1f} s", flush=True)
         except Refused as e:
-            self.answer(e.status, {"error": e.message})
+            try:
+                if unread and e.status != 413:
+                    self.discard_body()
+                self.answer(e.status, {"error": e.message})
+            except (TimeoutError, ConnectionError):
+                self.close_connection = True
         except (TimeoutError, ConnectionError):
             self.close_connection = True
         except Exception as e:  # the next request may be fine

@@ -28,4 +28,5 @@ def main():
             print(f"{category:10s} windows {count:2d}, {len(line['all'])} tags:", *(f"{p} {np.mean(list(a.values())):.3f}" for p, a in line.items()))
 
 
-main()
+if __name__ == "__main__":
+    main()
