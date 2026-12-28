@@ -144,6 +144,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     host, port = os.environ.get("TAGGER_HOST", "127.0.0.1"), int(os.environ.get("TAGGER_PORT", "8107"))
     Handler.analyser = Analyser()
+    return_memory()  # the random weights the model was created with
     server = ThreadingHTTPServer((host, port), Handler)
     server.daemon_threads = True
     signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())

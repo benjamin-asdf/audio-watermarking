@@ -42,6 +42,7 @@ def extract(path, part):
     MODELS.mkdir(exist_ok=True)
     out = MODELS / f"clap-{part}.safetensors"
     save_file({k: v.contiguous().clone() for k, v in state.items() if k.startswith(PARTS[part])}, out)
+    out.chmod(0o644)  # the service runs as another user
     print(f"{out}: {out.stat().st_size / 1e9:.2f} GB")
 
 
