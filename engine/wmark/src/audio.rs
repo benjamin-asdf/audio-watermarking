@@ -18,6 +18,8 @@ pub struct Audio {
     pub sample_rate: u32,
     /// Bit depth of a PCM/lossless source (16 or 24), None for lossy codecs.
     pub bits: Option<u32>,
+    /// False if a limit ended decoding before the end of the track.
+    pub complete: bool,
 }
 
 impl Audio {
@@ -36,26 +38,47 @@ impl Audio {
     }
 }
 
-/// Most samples (all channels together) `decode` accepts; more is an error. Unlimited by default.
-/// The server sets it (`WMARK_MAX_MINUTES`), because memory grows with the decoded length, which a
-/// limit on the file size does not bound for compressed files.
-static MAX_SAMPLES: AtomicU64 = AtomicU64::new(u64::MAX);
+/// Longest track in minutes (f64 bits). Unlimited by default. The server sets it
+/// (`WMARK_MAX_MINUTES`), because memory grows with the decoded length, which a limit on the file
+/// size does not bound for compressed files.
+static MAX_MINUTES: AtomicU64 = AtomicU64::new(f64::INFINITY.to_bits());
 
-/// Limits `decode` to so many minutes of 44.1 kHz stereo, or as many samples in other formats.
+/// Limits decoding to tracks of so many minutes that also have no more samples than so many minutes
+/// of 44.1 kHz stereo. Both count: the analysis copy has 44.1 kHz whatever the source has.
 pub fn limit_minutes(minutes: f64) {
-    MAX_SAMPLES.store((minutes * 60.0 * 44_100.0 * 2.0) as u64, Ordering::Relaxed);
+    MAX_MINUTES.store(minutes.to_bits(), Ordering::Relaxed);
 }
 
+/// Most samples (all channels) of a file that is read only in part: 10 minutes of 96 kHz stereo.
+const PARTIAL_SAMPLES: f64 = 120e6;
+
+/// Sample rates we accept. The rate comes from the file's header, and a wrong one would blow up the
+/// resampled copy.
+const RATES: std::ops::RangeInclusive<u32> = 8_000..=384_000;
+
+/// The whole track; an error if it is longer than the limit.
 pub fn decode(path: &Path) -> Result<Audio> {
-    decode_up_to(path, f64::INFINITY)
+    decode_with(path, f64::INFINITY, true)
 }
 
-fn too_long(max_samples: u64) -> anyhow::Error {
-    anyhow!("this track is too long: at most {:.0} minutes of 44.1 kHz stereo can be processed here", max_samples as f64 / (60.0 * 44_100.0 * 2.0))
+/// The track, or as much of its start as the limit allows.
+pub fn decode_start(path: &Path) -> Result<Audio> {
+    decode_with(path, f64::INFINITY, false)
 }
 
-/// Like `decode`, but stops after about `max_seconds`, so a file of many hours stays cheap.
+/// Like `decode_start`, but stops after about `max_seconds`, so a file of many hours stays cheap.
 pub fn decode_up_to(path: &Path, max_seconds: f64) -> Result<Audio> {
+    decode_with(path, max_seconds, false)
+}
+
+fn decode_with(path: &Path, max_seconds: f64, whole: bool) -> Result<Audio> {
+    let minutes = f64::from_bits(MAX_MINUTES.load(Ordering::Relaxed));
+    let max_seconds = max_seconds.min(minutes * 60.0);
+    let mut max_samples = minutes * 60.0 * 44_100.0 * 2.0;
+    if !whole && max_seconds.is_finite() {
+        max_samples = max_samples.min(PARTIAL_SAMPLES);
+    }
+    let too_long = || anyhow!("this track is too long: at most {minutes:.0} minutes can be processed here, less above 48 kHz");
     let file = std::fs::File::open(path).with_context(|| format!("cannot open {}", path.display()))?;
     let mss = MediaSourceStream::new(Box::new(file), Default::default());
     let mut hint = Hint::new();
@@ -82,12 +105,12 @@ pub fn decode_up_to(path: &Path, max_seconds: f64) -> Result<Audio> {
         .map_err(|e| anyhow!("unsupported codec: {e}"))?;
     let mut channels: Vec<Vec<f32>> = Vec::new();
     let mut sample_rate = params.sample_rate.unwrap_or(0);
-    // A file read only in part is bounded by max_seconds already.
-    let max_samples = if max_seconds.is_finite() { u64::MAX } else { MAX_SAMPLES.load(Ordering::Relaxed) };
-    let announced = params.n_frames.unwrap_or(0);
-    if announced.saturating_mul(params.channels.map_or(1, |c| c.count()) as u64) > max_samples {
-        return Err(too_long(max_samples));
+    let announced = params.n_frames.unwrap_or(0) as f64;
+    let announced_channels = params.channels.map_or(1, |c| c.count()) as f64;
+    if whole && (announced * announced_channels > max_samples || (sample_rate > 0 && announced / sample_rate as f64 > max_seconds)) {
+        return Err(too_long());
     }
+    let mut complete = true;
     loop {
         let packet = match format.next_packet() {
             Ok(p) => p,
@@ -108,9 +131,12 @@ pub fn decode_up_to(path: &Path, max_seconds: f64) -> Result<Audio> {
         sample_rate = spec.rate;
         let ch = spec.channels.count();
         if channels.is_empty() {
+            if !RATES.contains(&sample_rate) {
+                bail!("unsupported sample rate: {sample_rate} Hz");
+            }
             // Reserving avoids the doubling of growing vectors. The header may lie, so not more than
             // an hour is taken on trust.
-            let expected = announced.min((max_seconds.min(3600.0) * sample_rate as f64) as u64) as usize;
+            let expected = announced.min(max_seconds.min(3600.0) * sample_rate as f64).min(max_samples / ch as f64) as usize;
             channels = (0..ch).map(|_| Vec::with_capacity(expected)).collect();
         }
         let mut sb = SampleBuffer::<f32>::new(buf.capacity() as u64, spec);
@@ -118,10 +144,12 @@ pub fn decode_up_to(path: &Path, max_seconds: f64) -> Result<Audio> {
         for (i, s) in sb.samples().iter().enumerate() {
             channels[i % ch].push(*s);
         }
-        if (channels[0].len() * channels.len()) as u64 > max_samples {
-            return Err(too_long(max_samples));
-        }
-        if channels[0].len() as f64 >= max_seconds * sample_rate as f64 {
+        let frames = channels[0].len() as f64;
+        if frames > max_seconds * sample_rate as f64 || frames * ch as f64 > max_samples {
+            if whole {
+                return Err(too_long());
+            }
+            complete = false;
             break;
         }
     }
@@ -134,7 +162,7 @@ pub fn decode_up_to(path: &Path, max_seconds: f64) -> Result<Audio> {
         Some(b) if b <= 16 => 16,
         _ => 24,
     });
-    Ok(Audio { channels, sample_rate, bits })
+    Ok(Audio { channels, sample_rate, bits, complete })
 }
 
 /// Resamples one channel (used for the 44.1 kHz analysis copy).

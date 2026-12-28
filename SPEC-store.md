@@ -1,6 +1,6 @@
 # Spec: licences, YouTube resolve, WordPress store
 
-Based on: 47be65e, 2026-12-28. Status: draft, nothing built yet.
+Status: built on branch `store`, not deployed. Open points at the end.
 Extends [SPEC.md](SPEC.md).
 
 ## Goal
@@ -38,6 +38,8 @@ creates a new version, and existing sales keep theirs.
   `reviewed: false` until a lawyer has checked it; UI and API show that.
 - Custom licences: the producer uploads a document and must fill in the same fields. The document
   prevails if they conflict. Label: "Custom licence, not reviewed by earmark".
+- A shop always records what it offers as a list, also when it is a single licence: an offer is not a
+  grant.
 - A track can be offered under several licences. Looking up its track ID shows all of them; which one
   was bought is known only with purchase IDs.
 - Documents are public to anyone who looks up a track; the upload form says so. PDFs are size
@@ -90,7 +92,8 @@ video ID) and returns one entry per link, in order:
 - Request the M4A/AAC audio: the engine reads M4A today, Opus input is untested. In the engine's
   benchmark AAC at 128 and 64 kbit/s kept the mark in all tracks; a real YouTube upload is untested.
 - A report is a claim by the reporting account: a valid payload proves the ID exists, not that it
-  was in that video. Results carry who reported them and when, and can be re-checked.
+  was in that video. The server stores which account reported it and when; the public answer does not name
+  it. Results can be re-checked.
 
 ## Core: API access and jobs
 
@@ -161,7 +164,7 @@ Paid is what runs on our server. Everything that runs in the plugin is free for 
 | Shop, player, looks, albums, tags | yes | yes |
 | Marked tracks | 10 | 300 |
 | Purchase IDs | no | yes |
-| AI tagging | for the marked tracks | for the marked tracks |
+| AI tagging | yes, not counted separately | yes, not counted separately |
 
 - Lookup and `resolve` stay free for everyone.
 - When a plan ends, existing IDs, licences and purchases stay valid and can still be looked up; only

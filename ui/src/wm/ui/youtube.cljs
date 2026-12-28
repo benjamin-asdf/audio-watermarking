@@ -68,7 +68,7 @@
   [{:keys [licence licences revoked]}]
   (cond
     revoked "Licence revoked"
-    (and (nil? licence) (seq licences)) "Sold under several licences. Ask the uploader which one they bought."
+    (and (nil? licence) (seq licences)) "Licences are sold for this track. Ask the uploader which one they bought."
     (nil? licence) "No licence on record. Ask the artist."
     (= "custom" (:kind licence)) "Custom licence, not reviewed by earmark"
     (not (:reviewed licence)) "Draft licence text"))

@@ -303,6 +303,24 @@
     (is (= 413 (:status (post a {"content-length" (str (inc bodies/large-bytes))} "{}"))))
     (is (= 400 (:status (post a {} (licence bodies/large-bytes)))))))
 
+(deftest slow-uploads-end
+  (let [file (java.io.File/createTempFile "wm-slow" ".audio")
+        body (io/input-stream (byte-array 200000))]
+    (try
+      (is (nil? (uploads/receive! (io/input-stream (byte-array 200000)) file)))
+      (with-redefs [uploads/too-slow? (fn [size _] (< 100000 size))]
+        (is (= :too-slow (uploads/receive! body file))))
+      (is (true? (#'uploads/too-slow? 1000 (- (System/nanoTime) 61000000000))))
+      (is (false? (#'uploads/too-slow? 1000 (- (System/nanoTime) 30000000000))) "the first minute is free")
+      (is (false? (#'uploads/too-slow? 100000000 (- (System/nanoTime) 61000000000))))
+      (finally (.delete file)))))
+
+(deftest unreadable-files-are-explained
+  (with-redefs [t/system (assoc t/system :detect (fn [_] (throw (ex-info "x" {:error "Opus audio cannot be read yet"}))))]
+    (let [r (upload! "/api/detect" nil "audio" "audio/wav")]
+      (is (= 422 (:status r)))
+      (is (str/includes? (get-in r [:json :error]) "Opus")))))
+
 (deftest audio-sent-as-a-form
   (testing "curl --data-binary without a content type"
     (with-marking

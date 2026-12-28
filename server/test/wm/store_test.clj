@@ -319,13 +319,21 @@
     (is (= 200 (status :post "/api/resolve" {:urls (repeat 100 url)})))
     (is (= 400 (status :post "/api/resolve" {:urls (repeat 101 url)})))))
 
+(deftest matches-per-video-are-limited
+  (let [a (login! "a@example.org")
+        hexes (mapv (fn [i] (:payload-hex (final-work! a (assoc t/record :title (str i))))) (range 24))
+        report #(call :post "/api/videos/report" {:url url :candidates %} a)]
+    (is (= 20 (count (get-in (report hexes) [:json :matches]))) "from one report")
+    (report (drop 20 hexes))
+    (is (= 20 (count (:matches (resolve-one url)))) "and in the answer")))
+
 (deftest pending-works-are-not-reported
   (let [a (login! "a@example.org")
         {:keys [payload-hex]} (:json (call :post "/api/works" t/record a))]
     (is (= "no-mark" (get-in (call :post "/api/videos/report" {:url url :candidates [payload-hex]} a) [:json :status])))))
 
 (deftest purchase-ids-in-videos
-  (testing "lookup resolves a purchase ID to its work and adds :purchase (branch store-jobs)"
+  (testing "lookup resolves a purchase ID to its work and adds :purchase"
     (let [a (login! "a@example.org")
           {:keys [work-id payload-hex]} (final-work! a (assoc t/record :licence {:id "creator" :version 1}))
           layout (payload/layouts :earmark)

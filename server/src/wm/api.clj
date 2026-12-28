@@ -67,10 +67,14 @@
 
          :else {:status 403 :body {:error "This API key is not allowed to do this."}})))))
 
-(def ^:private direct-uploads
-  "Uploads to /detect and /embed that may be on their way or on disk at the same time. The rest of
-  the server's threads and disk stay free for everything else."
-  (Semaphore. 20))
+(def ^:private read-uploads
+  "Uploads to /detect that may be on their way or on disk at the same time. The rest of the server's
+  threads and disk stay free for everything else."
+  (Semaphore. 14))
+
+(def ^:private mark-uploads
+  "The same for /embed. Separate, because anyone can use up the places of /detect."
+  (Semaphore. 6))
 
 (def ^:private detections
   "One engine process reads at a time: it uses all cores and up to 1 GB for a 300 MB file. The others
@@ -83,6 +87,7 @@
   {:empty [400 "The upload is empty. Send the audio as the raw request body."]
    :too-large [413 "file too large"]
    :disk-full [503 "The server is out of space for uploads right now. Try again later."]
+   :too-slow [408 "The upload was too slow. Try again with a faster connection."]
    :busy [503 "Too many files are being processed right now. Try again in a few minutes."]})
 
 (defn- upload-error [k] (let [[status message] (upload-errors k)] {:status status :body {:error message}}))
@@ -90,8 +95,8 @@
 (defn- with-upload
   "Writes the request's body to (io/file dir filename) in a new temp dir and calls (f file), or answers
   why the upload is refused. The temp dir is gone when this returns or throws."
-  [{:keys [body]} filename f]
-  (if-not (.tryAcquire ^Semaphore direct-uploads)
+  [^Semaphore places {:keys [body]} filename f]
+  (if-not (.tryAcquire places)
     (upload-error :busy)
     (try
       (let [dir (.toFile (Files/createTempDirectory "wm-upload" (make-array FileAttribute 0)))]
@@ -101,17 +106,24 @@
               (upload-error error)
               (f file)))
           (finally (uploads/delete-tree dir))))
-      (finally (.release ^Semaphore direct-uploads)))))
+      (finally (.release places)))))
 
 (defn- detect-upload
   "Website read flow: audio is processed in a temp file and deleted, never stored."
   [{:keys [detect] :as system} request]
-  (with-upload request "upload.audio"
+  (with-upload read-uploads request "upload.audio"
     (fn [file]
       (if-not (.tryAcquire ^Semaphore detections detection-wait-seconds TimeUnit/SECONDS)
         (upload-error :busy)
-        (let [{:keys [candidates fingerprint]} (try (detect file) (finally (.release ^Semaphore detections)))]
-          {:status 200 :body (works/lookup system candidates fingerprint)})))))
+        (let [{:keys [candidates fingerprint error]}
+              (try (detect file)
+                   ;; What the engine says about the file (unknown format, no audio, ...).
+                   (catch clojure.lang.ExceptionInfo e
+                     (if (:error (ex-data e)) (ex-data e) (throw e)))
+                   (finally (.release ^Semaphore detections)))]
+          (if error
+            {:status 422 :body {:error (str "Could not read this file: " error)}}
+            {:status 200 :body (works/lookup system candidates fingerprint)}))))))
 
 (defn- mark-and-register!
   "Marks file for the pending work w and answers with the marked copy. Needs the embed lock."
@@ -151,7 +163,7 @@
       :else
       (do
         (plans/check-work! system ds account-id)
-        (with-upload r (str "input." (uploads/safe-ext name))
+        (with-upload mark-uploads r (str "input." (uploads/safe-ext name))
           (fn [file]
             (if-not (.tryAcquire embed-lock)
               busy
@@ -236,7 +248,8 @@
                         :post {:parameters {:body [:map
                                                    [:url videos/Url]
                                                    [:candidates [:vector {:max 64} [:string {:max 64}]]]
-                                                   [:fingerprint {:optional true} [:vector {:max 100000} :int]]]}
+                                                   ;; Of one hour, the longest video the app reads.
+                                                   [:fingerprint {:optional true} [:vector {:max 32000} :int]]]}
                                :handler (fn [r] (if-let [e (videos/report! system (:account-id r) (body r))]
                                                   {:status 200 :body e}
                                                   {:status 400 :body {:error "This is not a link to a YouTube video."}}))}}]]))

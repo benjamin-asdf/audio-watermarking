@@ -103,8 +103,9 @@ pub fn embed(input: &Path, output: &Path, payload: &str) -> Result<EmbedReport> 
     })
 }
 
+/// Reads the mark. Of a track beyond the length limit only the start is read (and fingerprinted).
 pub fn detect(input: &Path) -> Result<DetectReport> {
-    let a = audio::decode(input)?;
+    let a = audio::decode_start(input)?;
     Ok(DetectReport { candidates: candidates(&a)?, fingerprint: audio::fingerprint(&a)?, duration: a.duration() })
 }
 

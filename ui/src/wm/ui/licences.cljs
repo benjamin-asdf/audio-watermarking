@@ -77,7 +77,7 @@
      [:dt "Credit"] [:dd (cond (not credit) "Not required"
                                (str/blank? credit-text) "Required"
                                :else [:<> "Required: “" (fill-credit credit-text track) "”"])]
-     [:dt "Exclusive"] [:dd (if exclusive "Yes, for one licensee only" "No, others can license it too")]
+     [:dt "Exclusive"] [:dd (if exclusive "Yes, no more licences are sold after this one" "No, others can license it too")]
      [:dt "Duration"] [:dd (term-text term-months)]]))
 
 (defn- review-label
@@ -123,7 +123,7 @@
        [:<> [:dt "Offered under"]
         [:dd.wide
          (when-not purchase
-           [:p.small "The track is sold under these licences. Which one a buyer has is not known from the mark."])
+           [:p.small "This is what the seller offers. The mark does not say whether somebody bought a licence, or which one."])
          (for [l licences]
            ^{:key (str (:id l) "@" (:version l))} [licence-block l {:track record}])]])
      (when (and (:licence record) (nil? licence))

@@ -23,7 +23,7 @@ pub struct PcmReport {
 /// Writes the input as mono, 44.1 kHz, signed 16-bit little-endian samples without a header.
 pub fn write_pcm(input: &Path, output: &Path) -> Result<PcmReport> {
     let source = audio::decode_up_to(input, MAX_SECONDS + 1.0)?;
-    let truncated = source.duration() > MAX_SECONDS;
+    let truncated = !source.complete || source.duration() > MAX_SECONDS;
     let (mut mono, rate) = (source.mono(), source.sample_rate);
     drop(source);
     mono.truncate((MAX_SECONDS * rate as f64) as usize);

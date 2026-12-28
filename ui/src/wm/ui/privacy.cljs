@@ -24,7 +24,9 @@
      "are deleted as soon as the marked copy has been sent back to you."]
     [:li [:strong "Marking through another program, such as a shop: "] "the upload waits in a queue on our server. "
      "It is deleted when marking ends, or after 24 hours if it was still waiting. The marked copy and the "
-     "preview stay until the program deletes them, at most about 24 hours after marking."]]
+     "preview stay until the program deletes them, at most about 24 hours after marking."]
+    [:li [:strong "Tag suggestions, if a shop asks for them: "] "the track is uploaded once more, waits in the same queue and "
+     "is deleted as soon as it has been analysed."]]
 
    [:h2 "What we store"]
    [:ul
@@ -33,6 +35,8 @@
      "A session has no end date today; signing out removes it from your browser only."]
     [:li [:strong "Registered tracks: "] "the record you enter with all its earlier versions, the ID, a fingerprint and "
      "the SHA-256 checksum of the marked file, and the proofs of date."]
+    [:li [:strong "Tag suggestions: "] "genre, mood, instruments, tempo and key that were suggested for a track, for as long as the "
+     "track is registered. Only its owner can see them."]
     [:li [:strong "Your own licences: "] "their terms and documents, until you delete them. A licence used by a track or a sale can't be deleted."]
     [:li [:strong "Sales with purchase IDs: "] "the ID of the copy, the track, the licence, the time, whether it was revoked, and a "
      "buyer ID the shop chooses. Shops are meant to send a random one: we don't ask for the buyer's name or email. "
@@ -45,6 +49,8 @@
    [:h2 "What is public"]
    [:p "The record of a registered track, including the contact you enter, its registration date, its proofs of date and its licence with "
     "the document. Anyone can look them up. Earlier versions of the record can be downloaded too."]
+   [:p "Whoever has a copy that was sold with its own purchase ID can look up that ID, the licence it was sold under and whether it "
+    "was revoked. They don't learn who bought it."]
 
    [:h2 "What others receive"]
    [:ul

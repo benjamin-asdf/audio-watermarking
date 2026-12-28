@@ -57,7 +57,7 @@
 ;; Submitting
 
 (defn view
-  [{:keys [id kind status error preview duration peaks analysis]}]
+  [{:keys [id kind status error preview duration peaks analysis retry plan-limit]}]
   (let [done? (= "done" status)
         analysis? (= "analysis" kind)]
     (cond-> {:id (str id)
@@ -66,6 +66,7 @@
              :files (if (and done? (not analysis?)) (cond-> ["marked"] preview (conj "preview")) [])
              :duration (when done? duration)
              :peaks (when done? peaks)}
+      (= "failed" status) (assoc :retry (boolean retry) :limit plan-limit)
       (and done? analysis?) (assoc :analysis analysis))))
 
 (defn- target-error
@@ -158,20 +159,22 @@
 
 (defn delete!
   "Removes files and row; true if the account had this job. A running engine is not stopped, but its
-  result is thrown away and the work stays unregistered."
+  result is thrown away and the work stays unregistered. While the work is being registered the job
+  stays: its marked file is the only one with this ID."
   [{:keys [ds] :as system} account-id id]
   (when (own ds account-id id)
-    ;; Files first: if we crash in between, the row is still there to try again.
-    (delete-files! system id)
-    (db/q1 ds ["DELETE FROM jobs WHERE id = ?" id])
+    ;; Files without a row (a crash in between) are removed by sweep!.
+    (when (db/q1 ds ["DELETE FROM jobs WHERE id = ? AND NOT (status = 'running' AND registering) RETURNING id" id])
+      (delete-files! system id))
     true))
 
 ;; Worker
 
 (defn- refuse!
-  "Ends the job as failed: running it again would give the same result."
-  [message]
-  (throw (ex-info message {::refused message})))
+  "Ends the job as failed. extra: {:retry true} for a temporary reason, {:limit \"works\"} for a plan
+  limit; without, running it again would give the same result."
+  ([message] (refuse! message nil))
+  ([message extra] (throw (ex-info message {::refused message ::extra extra}))))
 
 (defn- run-step
   "Calls an engine command. An error the engine reported itself is final; anything else is retried."
@@ -179,13 +182,16 @@
   (try (apply f args)
        (catch clojure.lang.ExceptionInfo e
          (if-let [error (:error (ex-data e))]
-           (refuse! (str what ": " error))
+           (refuse! (str what ": " error)
+                    {:retry (:retry (ex-data e)) :limit (get-in (ex-data e) [:extra :limit])})
            (throw e)))))
 
 (defn- fail!
-  [{:keys [ds] :as system} id message]
-  (db/q1 ds ["UPDATE jobs SET status = 'failed', error = ?, finished_at = now() WHERE id = ?" message id])
-  (delete-files! system id))
+  ([system id message] (fail! system id message nil))
+  ([{:keys [ds] :as system} id message {:keys [retry limit]}]
+   (db/q1 ds ["UPDATE jobs SET status = 'failed', error = ?, retry = ?, plan_limit = ?, finished_at = now() WHERE id = ?"
+              message (boolean retry) limit id])
+   (delete-files! system id)))
 
 (defn- claim!
   "The oldest waiting job, now 'running', or nil. First deals with jobs that were cut off."
@@ -194,7 +200,7 @@
     (fail! system id (str (if (= "analysis" kind) "The analysis" "Marking") " was interrupted " max-attempts
                           " times. Please try again.")))
   (db/q1 ds ["UPDATE jobs SET status = 'queued' WHERE status = 'running'"])
-  (db/q1 ds ["UPDATE jobs SET status = 'running', attempts = attempts + 1
+  (db/q1 ds ["UPDATE jobs SET status = 'running', attempts = attempts + 1, registering = false
               WHERE id = (SELECT id FROM jobs WHERE status = 'queued'
                           ORDER BY kind = 'analysis', created_at LIMIT 1 FOR UPDATE SKIP LOCKED)
               RETURNING *"]))
@@ -249,7 +255,7 @@
 
 (defn- finish!
   [{:keys [ds] :as system} {:keys [id kind] :as job} {:keys [duration peaks] :as rep}]
-  (if (and (db/q1 ds ["SELECT id FROM jobs WHERE id = ?" id])
+  (if (and (db/q1 ds ["UPDATE jobs SET registering = ? WHERE id = ? RETURNING id" (= "work" kind) id])
            (do (when (= "work" kind) (finalize-work! system job rep))
                (db/q1 ds ["UPDATE jobs SET status = 'done', duration = ?, peaks = ?, finished_at = now()
                            WHERE id = ? RETURNING id"
@@ -266,7 +272,7 @@
        (catch InterruptedException e (throw e))
        (catch Throwable e
          (if-let [message (::refused (ex-data e))]
-           (do (fail! system id message) :failed)
+           (do (fail! system id message (::extra (ex-data e))) :failed)
            (do (println "marking job" (str id) "interrupted:" (.getName (class e)))
                :interrupted)))))
 
@@ -297,7 +303,7 @@
   "Removes what must not stay: inputs of finished jobs, everything older than 24 h, and what a crash
   left behind. Safe to run next to the worker."
   [{:keys [ds ^File jobs-dir] :as system}]
-  (doseq [{:keys [id]} (db/q ds ["UPDATE jobs SET status = 'failed', finished_at = now(),
+  (doseq [{:keys [id]} (db/q ds ["UPDATE jobs SET status = 'failed', retry = true, finished_at = now(),
                                     error = 'The queue was too long: not done within 24 hours. Please try again.'
                                   WHERE status = 'queued' AND created_at < now() - interval '24 hours'
                                   RETURNING id"])]

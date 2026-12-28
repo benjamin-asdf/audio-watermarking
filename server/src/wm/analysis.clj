@@ -14,7 +14,7 @@
            (java.time Duration)))
 
 (def vocabulary
-  "{:genre [...] :mood [...] :instrument [...]}, written by tagger/build_vocabulary.py."
+  "{:genre [...] :mood [...] :instrument [...]}, written by tagger/eval/export_tags.py."
   (json/read-value (io/resource "tags.json") json/keyword-keys-object-mapper))
 
 (def ^:private tag-order [:genre :mood :instrument])
@@ -28,7 +28,8 @@
 
 (defn- unavailable
   [reason]
-  (ex-info (str "tagging service: " reason) {:error (str "the tagging service " reason ". Please try again later")}))
+  (ex-info (str "tagging service: " reason) {:error (str "the tagging service " reason ". Please try again later")
+                                              :retry true}))
 
 (def ^:private client
   (delay (-> (HttpClient/newBuilder)

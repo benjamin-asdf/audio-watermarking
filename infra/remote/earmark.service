@@ -17,7 +17,7 @@ Environment=WM_ENGINE=earmark
 ## Plan limits (Readme.md, "Plans"): off unless this is "true".
 Environment=WM_ENFORCE_PLANS=false
 Environment=WM_WMARK_CMD=/opt/earmark/bin/wmark
-## Longest track, in minutes of 44.1 kHz stereo: the engine needs about 90 MB of RAM per minute.
+## Longest track in minutes: marking needs about 90 MB of RAM per minute of 44.1 kHz stereo.
 Environment=WMARK_MAX_MINUTES=15
 Environment=WM_SECRET_FILE=/opt/earmark/data/payload-secret
 ## Login mail via mail.benjamin-schwerdtner.de (~/repos/ftlm-mail), submission port 587.
@@ -34,6 +34,9 @@ Restart=on-failure
 RestartSec=5
 StandardOutput=append:/opt/earmark/log/app.log
 StandardError=append:/opt/earmark/log/app.log
+## If the engine ever takes more, the kernel ends the engine process, not a neighbour on this box.
+MemoryMax=2400M
+OOMPolicy=continue
 NoNewPrivileges=yes
 ProtectSystem=full
 PrivateTmp=yes

@@ -162,6 +162,12 @@ CREATE TABLE IF NOT EXISTS jobs (
 
 CREATE INDEX IF NOT EXISTS jobs_by_account ON jobs (account_id);
 
+-- retry: the job failed for a temporary reason. plan_limit: the plan limit that made it fail.
+-- registering: the work is being registered, so the owner cannot remove the marked file now.
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS retry boolean NOT NULL DEFAULT false;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS plan_limit text;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS registering boolean NOT NULL DEFAULT false;
+
 -- 'analysis' (wm.analysis) came later; for it, earmark_id is the work's ID.
 ALTER TABLE jobs DROP CONSTRAINT IF EXISTS jobs_kind_check;
 ALTER TABLE jobs ADD CONSTRAINT jobs_kind_check CHECK (kind IN ('work', 'purchase', 'analysis'));

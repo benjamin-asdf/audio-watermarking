@@ -387,7 +387,7 @@
                                                    (fail! res)))))
                                     (fail! resp))))
                          (.catch fail!)))}
-            [:label "Audio file (WAV, FLAC or AIFF is best, up to 300 MB)"
+            [:label "Audio file (WAV, FLAC or AIFF is best, up to 300 MB and 15 minutes)"
              [drop-zone {:label (if file
                                   [:span [:code.path (.-name file)] [:br] [:span.small "Drop or click to change"]]
                                   "Drop your track here, or click to choose")

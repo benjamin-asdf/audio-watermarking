@@ -11,8 +11,8 @@ re-recorded, can look it up. Spec and decisions: [SPEC.md](SPEC.md).
 | Path | What |
 |---|---|
 | `engine/DESIGN.md` | Our clean-room watermark engine: literature, design, status |
-| `engine/bench/` | Benchmark: engines × 10 tracks × 16 attacks (runs on gamelap) |
-| `engine/wmark/` | Rust crate + CLI `wmark embed/detect/preview/pcm` (JSON). Currently wraps audiowmark; our own engine replaces its internals |
+| `engine/bench/` | Benchmark: engines × 10 tracks × 16 attacks  |
+| `engine/wmark/` | Our own engine: Rust crate + CLI `wmark embed/detect/preview/pcm` (JSON) |
 | `server/` | Clojure API: magic-link auth, works registry, payload issuing (HMAC tag), fingerprint match, OpenTimestamps |
 | `tagger/` | Python service that suggests tags, BPM and key ([tagger/README.md](tagger/README.md)), optional |
 | `ui/` | ClojureScript (shadow-cljs, reagent): website and desktop UI |
@@ -64,7 +64,7 @@ desktop/e2e/run-youtube.sh                              # the real app, headless
 (cd ui && npx shadow-cljs release app) && PLAYWRIGHT=<playwright-core dir> node desktop/e2e/web.mjs
 ```
 
-Benchmark (gamelap): `engine/bench/setup-gamelap.sh`, `make-corpus.sh`, `run-all.sh`, then
+Benchmark: `engine/bench/setup-gamelap.sh`, `make-corpus.sh`, `run-all.sh`, then
 `summarize.py` → `report.md`.
 
 ## Uploaded audio

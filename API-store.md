@@ -36,19 +36,22 @@ Preset ids are the slugs `free-credit`, `creator`, `commercial`, `exclusive`; cu
 | `GET /api/me/licences` (auth) | → `{"licences": [Licence]}`, own custom ones, latest versions |
 | `POST /api/me/licences` (auth) | `{"name","fields","document"}` → 201 Licence |
 | `POST /api/me/licences/:id/versions` (auth) | same body → 201 Licence with the next version |
+| `DELETE /api/me/licences/:id` (auth) | → 204; 409 if a work record or a purchase refers to it |
 | `GET /api/licences/:id` (public) | → latest Licence |
 | `GET /api/licences/:id/versions/:v` (public) | → Licence |
 | `GET /api/licences/:id/versions/:v/document` (public) | → document as attachment |
 
 `document` is `{"type": "text", "text": "..."}` or `{"type": "pdf", "base64": "..."}`, at most 5 MB
-decoded; a PDF must start with `%PDF-`.
+decoded; a PDF must start with `%PDF-`. An account may have 50 own licences, 100 MB of documents and
+20 active API keys; beyond that the answer is 409.
 
 The work record gets an optional `"licence": {"id", "version"}`. The server checks that it is a
 preset or owned by the account and stores it with `document-sha256` added, so the timestamp covers
 it. Public work views carry the full Licence under `"licence"` next to `"record"`. The old free-text
 `license` field stays valid.
 
-A track sold under several licences lists them in the record instead: `"licences": [{"id", "version"}]`,
+`licence` states the terms of the track for everybody. What a shop offers for sale goes into the record
+as a list instead, also when it is a single licence: `"licences": [{"id", "version"}]`,
 1 to 20, checked and completed with `document-sha256` like `licence`; a record has one of the two,
 not both. Public work views and `resolve` matches then carry the full Licences under `"licences"`
 (`[]` if there are none) and `"licence": null`. The list says what the track is offered under, not
@@ -73,10 +76,13 @@ what somebody bought: only a purchase ID answers that, and its match carries the
 - `audio`: `verified`, `audio-differs` or `id-found`, as in `/api/lookup`.
 - `licence` is the full Licence or null. It is read when resolving; only IDs are stored per video.
 - A later `no-mark` report never deletes a stored match.
+- At most 20 matches are taken from a report and returned per video, verified ones first.
 
 ## Marking jobs
 
-Audio is uploaded as the raw request body, at most 300 MB.
+Audio is uploaded as the raw request body, at most 300 MB. Marking takes tracks of up to 15 minutes
+(server setting), above 48 kHz proportionally less. Longer files can still be looked up: their first
+15 minutes are read. Uploads slower than 25 KB/s end with 408.
 
 | Call | Body → result |
 |---|---|
@@ -93,7 +99,14 @@ Audio is uploaded as the raw request body, at most 300 MB.
 
 `status`: `queued`, `running`, `done`, `failed`. `files`, `duration` and `peaks` are filled when
 done (`peaks` only with a preview). The input is deleted once the job ends, results on DELETE or
-after 24 h. The queue survives a server restart. The existing `/embed` call keeps working.
+after 24 h. The queue survives a server restart.
+
+A failed Job also has `"retry"` (true: temporary cause, submit again later) and `"limit"` (`"works"` if a
+plan limit was reached while it waited, else null). Submitting answers 409 if the work is registered
+already, the purchase is revoked or a job for this ID is open; 429 if the account has 5 jobs with files
+on the server (finished ones count until they are deleted); 503 if the server is short of disk space.
+A DELETE while the work is being registered changes nothing: the job finishes and its file stays.
+ The existing `/embed` call keeps working.
 
 ## Purchases (optional)
 

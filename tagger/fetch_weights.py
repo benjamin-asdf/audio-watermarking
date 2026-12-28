@@ -4,7 +4,7 @@ usage: python fetch_weights.py [--from <local pytorch_model.bin>]
 
 Source: laion/larger_clap_music_and_speech on Hugging Face, Apache-2.0, pinned to one revision and
 checked against SHA-256 before anything reads it. Writes models/clap-audio.safetensors (0.29 GB).
-With --text the text part is kept too, which only build_vocabulary.py needs.
+With --text the text part is kept too, which only eval/text_embeddings.py needs.
 """
 import argparse
 import hashlib

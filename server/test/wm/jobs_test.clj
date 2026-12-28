@@ -228,6 +228,29 @@
     (is (= #{} (files-on-disk)))
     (is (= 404 (:status (t/call :get (str "/api/works/" work-id)))) "not registered")))
 
+(deftest not-deleted-while-being-registered
+  (let [session (t/login! "a@example.org")
+        id (work-job! session)
+        delete #(:status (t/call :delete (str "/api/jobs/" id) nil session))]
+    (with-redefs [t/system (assoc t/system :tsa-stamp (fn [_] (is (= 204 (delete))) (throw (ex-info "no timestamp" {}))))]
+      (is (= :done (jobs/run-next! t/system))))
+    (is (= "done" (:status (job id session))) "the only file with this ID is still there")
+    (is (contains? (files-on-disk) "marked.flac"))
+    (is (= 204 (delete)))
+    (is (= #{} (files-on-disk)))))
+
+(deftest temporary-failures-say-so
+  (let [session (t/login! "a@example.org")
+        failed-with (fn [data]
+                      (let [id (work-job! session)]
+                        (with-redefs [t/system (assoc t/system :embed (fn [& _] (throw (ex-info "x" data))))]
+                          (is (= :failed (jobs/run-next! t/system))))
+                        (select-keys (job id session) [:status :retry :limit])))]
+    (is (= {:status "failed" :retry false :limit nil} (failed-with {:error "not audio"})))
+    (is (= {:status "failed" :retry true :limit nil} (failed-with {:error "is not reachable" :retry true})))
+    (is (= {:status "failed" :retry false :limit "works"}
+           (failed-with {:error "The Free plan includes 10" :extra {:limit "works"}})))))
+
 (deftest lock-shared-with-embed-call
   (let [session (t/login! "a@example.org")
         id (work-job! session)

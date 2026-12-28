@@ -3,7 +3,7 @@
 //! wmark pcm <input> <output.pcm>         (mono 16-bit samples for the tagging service)
 //! wmark detect <input>      (tempo/pitch changes are searched for; --speed is accepted and ignored)
 //!
-//! WMARK_MAX_MINUTES limits the length embed, detect and preview accept (minutes of 44.1 kHz stereo).
+//! WMARK_MAX_MINUTES limits the length embed and preview accept; detect and pcm read only so much.
 //!
 //! Prints one JSON object on stdout. Errors: {"error": "..."} on stdout, exit code 1.
 

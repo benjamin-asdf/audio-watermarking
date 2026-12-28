@@ -5,9 +5,20 @@
             [next.jdbc :as jdbc]
             [wm.db :as db]
             [wm.payload :as payload]
-            [wm.works :as works]))
+            [wm.refusal :refer [refuse!]]
+            [wm.works :as works])
+  (:import (java.util.concurrent Semaphore TimeUnit)))
 
 (def Url [:string {:max 10000}])
+
+(def ^:private max-matches
+  "Tracks shown per video and taken from one report. Reports are claims by anybody with an account:
+  without a limit they could bury a video and make /resolve expensive."
+  20)
+
+(def ^:private comparisons
+  "Comparing fingerprints is slow for long ones; one report at a time leaves a core for the rest."
+  (Semaphore. 1))
 
 (def ^:private youtube-hosts
   #{"youtube.com" "www.youtube.com" "m.youtube.com" "music.youtube.com"
@@ -68,7 +79,8 @@
   (let [checked (db/q1 ds ["SELECT checked_at FROM checked_videos WHERE video_id = ?" id])
         matches (into [] (keep #(match system %))
                       (db/q ds ["SELECT earmark_id, audio FROM video_matches
-                                 WHERE video_id = ? ORDER BY reported_at, earmark_id" id]))]
+                                 WHERE video_id = ?
+                                 ORDER BY audio = 'verified' DESC, reported_at, earmark_id LIMIT ?" id max-matches]))]
     {:video-id id
      :status (cond (seq matches) "detected" checked "no-mark" :else "unknown")
      :checked-at (db/iso-time (:checked-at checked))
@@ -77,13 +89,28 @@
 (defn resolve-urls
   "One Entry per link, in input order, from stored reports only."
   [system urls]
-  (let [entry (memoize #(video-entry system %))]
-    (mapv (fn [url]
-            (assoc (if-let [id (video-id url)]
-                     (entry id)
-                     {:video-id nil :status "invalid-url" :checked-at nil :matches []})
-                   :url url))
-          urls)))
+  ;; One connection for everything: the datasource opens a new one per query.
+  (with-open [conn (jdbc/get-connection (:ds system))]
+    (let [entry (memoize #(video-entry (assoc system :ds conn) %))]
+      (mapv (fn [url]
+              (assoc (if-let [id (video-id url)]
+                       (entry id)
+                       {:video-id nil :status "invalid-url" :checked-at nil :matches []})
+                     :url url))
+            urls))))
+
+(defn- found-matches
+  "[[earmark-id audio] ...] for the registered works among the candidates."
+  [system candidates fingerprint]
+  (when-let [ids (seq (take max-matches (detected-ids system candidates)))]
+    (when-not (.tryAcquire ^Semaphore comparisons 60 TimeUnit/SECONDS)
+      (refuse! 503 "Too many videos are being checked right now. Try again in a few minutes."))
+    (try
+      (doall (for [earmark-id ids
+                   :let [found (lookup-id system earmark-id fingerprint)]
+                   :when found]
+               [earmark-id (name (:status found))]))
+      (finally (.release ^Semaphore comparisons)))))
 
 (defn- store-report!
   "matches: [[earmark-id audio] ...]. A report without a match never removes or re-dates a stored
@@ -108,9 +135,5 @@
   not a YouTube video. Only IDs of registered works are stored."
   [{:keys [ds] :as system} account-id {:keys [url candidates fingerprint]}]
   (when-let [id (video-id url)]
-    (store-report! ds account-id id
-                   (for [earmark-id (detected-ids system candidates)
-                         :let [found (lookup-id system earmark-id fingerprint)]
-                         :when found]
-                     [earmark-id (name (:status found))]))
+    (store-report! ds account-id id (found-matches system candidates fingerprint))
     (first (resolve-urls system [url]))))

@@ -47,7 +47,7 @@
 
 (deftest several-offered-licences
   (let [m {:licence nil :licences [{:name "Creator"} {:name "Commercial"}]}]
-    (is (str/includes? (youtube/licence-state m) "several licences"))
+    (is (str/includes? (youtube/licence-state m) "which one they bought"))
     (is (str/includes? (youtube/csv-text [{:url "u" :status "detected" :matches [m]}]) "Creator, Commercial"))
     (is (str/includes? (youtube/licence-state {:licence nil :licences []}) "No licence on record"))))
 
