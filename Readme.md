@@ -36,6 +36,10 @@ pg_ctl -D ~/.local/share/audio-watermarking/pg -o "-p 5439 -k /tmp" -l ~/.local/
 ## web UI → server/resources/public/js
 (cd ui && npm install && npx shadow-cljs watch app)
 
+## UI without the Clojure server: in-memory mock of the licence, key and works API on :8103
+node ui/dev/mock-server.mjs          # sign in at /login#dev
+NODE_PATH=<dir with playwright> node ui/e2e/account.mjs   # headless test, desktop and phone width
+
 ## desktop
 ui/build-desktop.sh                  # UI into desktop/dist (EARMARK_API=… for another server)
 (cd desktop/src-tauri && cargo tauri dev)
