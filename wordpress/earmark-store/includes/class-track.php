@@ -16,6 +16,7 @@ defined( 'ABSPATH' ) || exit;
  */
 class Track {
 	const ATTRIBUTE = 'licence';
+	const WITHDRAWN = '_earmark_withdrawn'; // Product meta: off the market since an exclusive sale that has ended, until published again.
 	const SOLD_TEXT = 'Sold exclusively. No further licences are available; licences granted earlier stay valid.'; // Public record, always English.
 
 	/**
@@ -66,6 +67,7 @@ class Track {
 		add_filter( 'woocommerce_order_item_needs_processing', array( __CLASS__, 'filter_needs_processing' ), 10, 2 );
 		add_filter( 'woocommerce_attribute_label', array( __CLASS__, 'filter_attribute_label' ), 10, 2 );
 		add_action( 'before_delete_post', array( __CLASS__, 'on_delete' ) );
+		add_action( 'transition_post_status', array( __CLASS__, 'on_publish' ), 10, 3 );
 		add_action( 'earmark_store_record', array( __CLASS__, 'send_record' ) );
 		add_action( 'earmark_store_check_records', array( __CLASS__, 'check_records' ) );
 		add_filter( 'woocommerce_product_add_to_cart_text', array( __CLASS__, 'filter_button_text' ), 10, 2 );
@@ -299,20 +301,8 @@ class Track {
 	 * @param array $track Track row.
 	 */
 	public static function record( array $track ) {
-		$sold = Exclusive::is_sold( $track['product_id'] );
-		if ( ! $sold && $track['record_sha256'] && 'private' === get_post_status( $track['product_id'] ) ) {
-			$sold = self::record_hash( self::build_record( $track, true ) ) === $track['record_sha256'];
-		}
-		return self::build_record( $track, $sold );
-	}
-
-	/**
-	 * Builds that record.
-	 *
-	 * @param array $track Track row.
-	 * @param bool  $sold  Sold exclusively.
-	 */
-	private static function build_record( array $track, $sold ) {
+		$id       = $track['product_id'];
+		$sold     = Exclusive::is_sold( $id ) || ( 'publish' !== get_post_status( $id ) && get_post_meta( $id, self::WITHDRAWN, true ) );
 		$licences = $sold ? array() : array_values( array_filter( array_map( array( __CLASS__, 'licence_of' ), self::variations( $track['product_id'] ) ) ) );
 		$page     = add_query_arg(
 			array(
@@ -411,6 +401,29 @@ class Track {
 		if ( $product ) {
 			$product->set_status( 'private' );
 			$product->save();
+		}
+	}
+
+	/**
+	 * An exclusive sale has ended. The public record offers licences again when the track is published.
+	 *
+	 * @param int $product_id Product.
+	 */
+	public static function withdraw( $product_id ) {
+		update_post_meta( $product_id, self::WITHDRAWN, 1 );
+		Marking::schedule_hook( 'earmark_store_record', $product_id );
+	}
+
+	/**
+	 * Published (again).
+	 *
+	 * @param string   $status New status.
+	 * @param string   $before Old status.
+	 * @param \WP_Post $post   Post.
+	 */
+	public static function on_publish( $status, $before, $post ) {
+		if ( 'publish' === $status && 'publish' !== $before && 'product' === $post->post_type && delete_post_meta( $post->ID, self::WITHDRAWN ) ) {
+			Marking::schedule_hook( 'earmark_store_record', $post->ID );
 		}
 	}
 

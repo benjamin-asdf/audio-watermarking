@@ -42,13 +42,19 @@ $offer    = static function ( $id ) use ( $mock ) { // The public record at earm
 $ids_of   = static function ( $record ) {
 	return isset( $record['licences'] ) ? implode( ',', array_column( $record['licences'], 'id' ) ) : null;
 };
+$mailed   = static function ( $order ) { // Mails to the producer about an order that waits.
+	return count( array_filter( get_option( 'earmark_dev_mail', array() ), static function ( $mail ) use ( $order ) {
+		return false !== strpos( $mail['subject'], 'needs your attention' ) && preg_match( '/Order ' . $order->get_id() . '\b/', $mail['message'] );
+	} ) );
+};
 $a        = $ready( 'Money', $prices );
+wp_set_current_user( 1 );
 
 echo "Cash on delivery\n";
 $o = $pay( $order( $a, 'creator' ), 'cod' );
 $check( $o->is_paid() && ! $o->get_date_paid(), 'WooCommerce calls the order "processing" without a date of payment' );
 $check( ! Sales::of_order( $o->get_id() ), 'nothing is delivered' );
-$check( false !== strpos( $notes( $o ), 'has not been paid yet' ), 'the order tells the producer' );
+$check( false !== strpos( $notes( $o ), 'Waiting for payment' ), 'the order tells the producer' );
 $check( false !== strpos( $page( $o ), 'as soon as the seller has confirmed your payment' ), 'the buyer sees that the music waits for the payment' );
 $check( false !== strpos( Sales::section_text( $o ), 'as soon as the seller has confirmed your payment' ), 'also in text mails' );
 ob_start();
@@ -56,6 +62,10 @@ foreach ( $o->get_items() as $item_id => $item ) {
 	Sales::show_in_admin( $item_id, $item );
 }
 $check( false !== strpos( ob_get_clean(), 'Waiting for payment' ), 'the order line shows it too' );
+$check( 1 === $mailed( $o ), 'and the producer gets a mail' );
+$by_hand( $o, 'pending' );
+wc_get_order( $o->get_id() )->update_status( 'processing' );
+$check( ! Sales::of_order( $o->get_id() ) && 1 === $mailed( $o ), 'only one mail per order' );
 $o = $by_hand( $o, 'completed' );
 $check( $open( $o ), 'delivered when the producer completes the order' );
 $check( false === strpos( $page( $o ), 'confirmed your payment' ), 'and the hint is gone' );
@@ -74,6 +84,12 @@ $o->add_product( $shirt );
 $o->calculate_totals();
 $o = $pay( $o, 'cod' );
 $check( 'processing' === $o->get_status() && ! Sales::of_order( $o->get_id() ), 'together with a shirt: nothing is delivered' );
+$mixed = static function () use ( $order, $a, $shirt ) {
+	$o = $order( $a, 'creator' );
+	$o->add_product( $shirt );
+	$o->calculate_totals();
+	return $o;
+};
 
 echo "Bank transfer and cheque\n";
 foreach ( array( 'bacs' => 'processing', 'cheque' => 'completed' ) as $method => $status ) { // phpcs:ignore
@@ -85,7 +101,41 @@ foreach ( array( 'bacs' => 'processing', 'cheque' => 'completed' ) as $method =>
 	$check( false !== strpos( wp_json_encode( get_option( 'earmark_dev_mail' ) ), 'earmark_file=audio' ), "$method: the mail to the buyer has the link" );
 }
 
+$o = $pay( $order( $a, 'creator' ), 'bacs' );
+$q = new WP_REST_Request( 'PUT', '/wc/v3/orders/' . $o->get_id() );
+$q->set_param( 'status', 'processing' );
+$check( 200 === rest_do_request( $q )->get_status() && $open( $o ), 'on hold to processing through the REST API (app): delivered' );
+$o = $pay( $order( $a, 'creator' ), 'bacs' );
+update_option( 'earmark_dev_mail', array(), false );
+wc_get_order( $o->get_id() )->update_status( 'processing' );
+$check( $open( $o ) && ! $mailed( $o ), 'on hold to processing by another plugin: delivered, no mail to the producer' );
+$check( false !== strpos( wp_json_encode( get_option( 'earmark_dev_mail' ) ), 'earmark_file=audio' ), 'and the mail to the buyer has the link' );
+$instant = static function () {
+	return 'processing';
+};
+add_filter( 'woocommerce_bacs_process_payment_order_status', $instant );
+$o = $pay( $mixed(), 'bacs' );
+remove_filter( 'woocommerce_bacs_process_payment_order_status', $instant );
+$check( $o->get_date_paid() && ! Sales::of_order( $o->get_id() ) && 1 === $mailed( $o ), 'bank transfer set up to skip "on hold", with a shirt: waits, although WooCommerce notes a date of payment' );
+
 echo "Other ways to pay\n";
+$o = $mixed();
+$o->update_status( 'processing' );
+$check( $o->get_date_paid() && ! Sales::of_order( $o->get_id() ), 'a gateway that only says "processing", with a shirt: waits' );
+$o = $mixed();
+update_option( 'earmark_dev_mail', array(), false );
+$o->payment_complete();
+$check( 'processing' === $o->get_status() && $open( $o ), 'a gateway that reports the payment, with a shirt: delivered' );
+$check( false !== strpos( wp_json_encode( get_option( 'earmark_dev_mail' ) ), 'earmark_file=audio' ) && ! $mailed( $o ), 'the order mail has the link' );
+$o = $order( $a, 'creator' );
+$q = new WP_REST_Request( 'PUT', '/wc/v3/orders/' . $o->get_id() );
+$q->set_param( 'set_paid', true );
+rest_do_request( $q );
+$check( $open( $o ), 'marked as paid through the REST API: delivered' );
+$o = $by_hand( $pay( $order( $a, 'creator' ), 'bacs' ), 'processing' );
+$check( $open( $o ), 'payment only authorised, set to processing by hand: delivered' );
+wc_get_order( $o->get_id() )->update_status( 'failed' );
+$check( 'cancelled' === $sale( $o )['status'] && ! $open( $o ), 'the capture fails afterwards: the sale is closed' );
 $o = $order( $a, 'creator' );
 $o->payment_complete();
 $check( $open( $o ), 'a gateway that reports the payment: delivered' );
@@ -116,7 +166,8 @@ foreach ( array( 'cancelled', 'failed' ) as $status ) {
 	$check( false !== strpos( $page( $o ), 'This order was cancelled' ), "$status: the buyer sees why" );
 	$o2 = wc_get_order( $o->get_id() );
 	$o2->payment_complete();
-	$check( 'cancelled' === $sale( $o )['status'], "$status, paid again: waits until the old purchase ID is revoked" );
+	Sale_Marking::run( $s['id'] );
+	$check( 'preparing' === $sale( $o )['status'] && $s['purchase_id'] === $sale( $o )['purchase_id'], "$status, paid again: waits until the old purchase ID is revoked" );
 	Sales::revoke_remote( $s['id'] );
 	$check( true === array_column( $mock( 'state' )['purchases'], 'revoked', 'id' )[ $s['purchase_id'] ], "$status: purchase ID revoked at earmark" );
 	Sale_Marking::run( $s['id'] );
@@ -127,7 +178,7 @@ foreach ( array( 'cancelled', 'failed' ) as $status ) {
 $o = $order( $a, 'creator' );
 $o->payment_complete();
 $by_hand( $o, 'cancelled' );
-$o = $pay( wc_get_order( $o->get_id() ), 'cod' );
+$o = $pay( $by_hand( $o, 'pending' ), 'cod' );
 $check( $o->get_date_paid() && 'cancelled' === $sale( $o )['status'], 'ordered again with cash on delivery: the old payment does not count' );
 $o = $by_hand( $o, 'completed' );
 $check( $open( $o ), 'until the producer confirms the new one' );
@@ -136,6 +187,75 @@ $by_hand( $o, 'refunded' );
 $check( 'revoked' === $sale( $o )['status'], 'refunded after it was cancelled: shown as refunded' );
 $by_hand( $o, 'completed' );
 $check( 'revoked' === $sale( $o )['status'], 'a refund stays final' );
+
+$fail  = static function ( $status, $times ) use ( $mock ) {
+	$mock( 'rules', array( 'rules' => array( array( 'method' => 'POST', 'path' => '/revoke$', 'status' => $status, 'times' => $times ) ) ) ); // phpcs:ignore
+};
+$again = static function ( $id, $licence = 'creator' ) use ( $order, $sale, $by_hand ) { // Delivered, cancelled; the revocation is pending.
+	$o = $order( $id, $licence );
+	$o->payment_complete();
+	Sale_Marking::run( $sale( $o )['id'] );
+	return $by_hand( $o, 'cancelled' );
+};
+
+echo "The old purchase ID cannot be revoked\n";
+foreach ( array( 404, 403 ) as $code ) {
+	$o   = $again( $b );
+	$old = $sale( $o );
+	$o   = $by_hand( $o, 'completed' );
+	$fail( $code, 1 );
+	Sales::revoke_remote( $old['id'] );
+	$check( false !== strpos( $notes( $o ), 'could not be revoked' ) && false !== strpos( $notes( $o ), $old['purchase_id'] ), "$code: the producer learns which one" );
+	Sale_Marking::run( $old['id'] );
+	$n = $sale( $o );
+	$check( $open( $o ) && $n['purchase_id'] && $n['purchase_id'] !== $old['purchase_id'], "$code: the buyer who paid again is served" );
+}
+$o   = $again( $b );
+$old = $sale( $o );
+$fail( 404, 9 );
+Sales::revoke_remote( $old['id'] );
+as_unschedule_all_actions( 'earmark_store_revoke', array( (int) $old['id'] ) );
+Earmark_Store\Marking::watch();
+$check( ! as_next_scheduled_action( 'earmark_store_revoke', array( (int) $old['id'] ) ) && 'cancelled' === $sale( $o )['status'], 'without a new payment it ends too, and is not tried for ever' );
+$o   = $by_hand( $again( $b ), 'completed' );
+$id  = $sale( $o )['id'];
+$fail( 503, 9 );
+$check( false !== strpos( $page( $o ), 'a few minutes' ), 'normally the buyer reads "a few minutes"' );
+foreach ( array( 1, 2, 3 ) as $i ) {
+	Sales::revoke_remote( $id );
+}
+$check( false === strpos( $page( $o ), 'a few minutes' ) && false !== strpos( $page( $o ), 'takes longer than usual' ), 'during a long outage not any more' );
+$fail( 503, 0 );
+Sales::revoke_remote( $id );
+Sale_Marking::run( $id );
+$check( $open( $o ), 'after the outage the copy is delivered' );
+$o = $order( $b, 'creator' );
+$o->payment_complete();
+DB::update( 'sales', array( 'attempts' => 3 ), array( 'id' => $sale( $o )['id'] ) );
+$check( false === strpos( $page( $o ), 'a few minutes' ), 'the same for a first purchase' );
+
+echo "Paid again while the revocation is pending, and somebody else wants the track\n";
+foreach ( array( 'creator', 'exclusive' ) as $licence ) {
+	$d = $ready( "Pending $licence", $prices, 'yes' );
+	$o = $again( $d, $licence );
+	wp_update_post( array( 'ID' => $d, 'post_status' => 'publish' ) ); // phpcs:ignore
+	$rival = $order( $d, 'exclusive' );
+	$o     = $by_hand( $o, 'completed' );
+	$rival->payment_complete();
+	$check( 'exclusive' === $licence ? 'conflict' === $sale( $rival )['status'] : 'conflict' !== $sale( $rival )['status'], "$licence: the other exclusive order " . ( 'exclusive' === $licence ? 'comes too late' : 'gets the track' ) );
+	Sales::revoke_remote( $sale( $o )['id'] );
+	Sale_Marking::run( $sale( $o )['id'] );
+	$check( $open( $o ), "$licence: the one that paid first is delivered" );
+}
+$d = $ready( 'Conflict', $prices, 'yes' );
+$o = $again( $d );
+$order( $d, 'exclusive' )->payment_complete();
+$o = $by_hand( $o, 'completed' );
+$check( 'conflict' === $sale( $o )['status'], 'paid again after an exclusive sale: conflict' );
+$by_hand( $o, 'refunded' );
+$old = $sale( $o );
+Sales::revoke_remote( $old['id'] );
+$check( true === array_column( $mock( 'state' )['purchases'], 'revoked', 'id' )[ $old['purchase_id'] ], 'and the old purchase ID is revoked all the same' );
 
 echo "Exclusive licence\n";
 
@@ -170,6 +290,22 @@ $by_hand( $o, 'cancelled' );
 $check( ! Exclusive::get( $a ) && 'private' === get_post_status( $a ), 'cancelled: free again, but private until the producer publishes it' );
 Track::send_record( $a );
 $check( isset( $offer( $a )['license'] ), 'the record offers nothing while the track is private' );
+foreach ( array( 'private', 'draft' ) as $hidden ) {
+	wp_update_post( array( 'ID' => $a, 'post_status' => $hidden, 'post_title' => "Money, $hidden" ) ); // phpcs:ignore
+	DB::update( 'tracks', array( 'artist' => "Artist $hidden", 'isrc' => 'DEABC2600001' ), array( 'product_id' => $a ) );
+	$saved = Settings::all();
+	Settings::save( array( 'contact' => "contact $hidden" ) );
+	Track::send_record( $a );
+	Settings::save( $saved );
+	$record = $offer( $a );
+	$check( "Money, $hidden" === $record['title'] && isset( $record['license'] ) && ! isset( $record['licences'] ), "$hidden: nor after changes to title, artist, ISRC and contact" );
+}
+DB::update( 'tracks', array( 'artist' => '' ), array( 'product_id' => $a ) );
+$saved = Settings::all();
+Settings::save( array( 'artist' => 'Another Default' ) );
+Track::send_record( $a );
+Settings::save( $saved );
+$check( 'Another Default' === $offer( $a )['artist'] && ! isset( $offer( $a )['licences'] ), 'nor when the default artist changes' );
 $refused = '';
 try {
 	Sales::claim( $late );
@@ -178,11 +314,14 @@ try {
 }
 $check( '' === $refused, 'the checkout takes such an order again' );
 wp_update_post( array( 'ID' => $a, 'post_status' => 'publish' ) ); // phpcs:ignore
-Track::check_records( $a - 1 );
-$check( (bool) as_next_scheduled_action( 'earmark_store_record', array( $a ) ), 'published again: the daily check notices' );
+$check( (bool) as_next_scheduled_action( 'earmark_store_record', array( $a ) ), 'published again: the record is updated in the background' );
 Track::send_record( $a );
 $record = $offer( $a );
 $check( 'creator,exclusive' === $ids_of( $record ) && ! isset( $record['license'] ), 'published again: the licences are offered again' );
+wp_update_post( array( 'ID' => $a, 'post_status' => 'private' ) ); // phpcs:ignore
+Track::send_record( $a );
+$check( isset( $offer( $a )['licences'] ), 'hidden later for another reason: not called sold' );
+wp_update_post( array( 'ID' => $a, 'post_status' => 'publish' ) ); // phpcs:ignore
 $other = $order( $a, 'exclusive' );
 $other->payment_complete();
 $o = $by_hand( $o, 'completed' );

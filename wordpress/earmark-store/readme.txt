@@ -84,11 +84,15 @@ Your host stops requests that take long, and sending a large file to earmark can
 
 = When does a buyer get the download? =
 
-As soon as the money is there. Payment services report that by themselves. With bank transfer, cheque and cash on delivery nobody tells the shop, so the order waits, and buyer and order page say so: set it to "Completed" when you have the money. Free orders are delivered at once.
+As soon as the money is there. Most payment services report that by themselves. An order "On hold" (bank transfer, cheque) is delivered when you or a banking plugin set it to "Processing" or "Completed". Cash on delivery, and services that do not report the payment, leave the order at "Processing": it waits, you get an email, and the buyer reads why. Set it to "Completed" when you have the money. Free orders are delivered at once.
+
+= My payment service only authorises the payment, and I capture it later. =
+
+Capture the payment first. If you set the order to "Processing" or "Completed" by hand before that, you confirm that you have the money, and the buyer gets the track. If the capture fails afterwards and the order becomes "Failed", the download is closed, but the buyer may already have the file.
 
 = What if a payment is taken back, or I cancel an order that was paid? =
 
-When a paid order becomes "Cancelled" or "Failed", its downloads are closed, purchase IDs are revoked and an exclusive licence is free again, as with a refund; the order gets a note. If the order is paid again later, or you set it to "Completed", the buyer gets the track again under the old links, with a new purchase ID. If the track has been sold exclusively to somebody else in the meantime, nothing is delivered and you are asked to refund it.
+When a paid order becomes "Cancelled" or "Failed", its downloads are closed, purchase IDs are revoked and an exclusive licence is free again, as with a refund; the order gets a note. If the order is paid again later, or you set it to "Completed", the buyer gets the track again under the old links, with a new purchase ID if you use them. If the track has been sold exclusively to somebody else in the meantime, nothing is delivered and you are asked to refund it.
 
 = Somebody paid after the track had been sold exclusively. =
 

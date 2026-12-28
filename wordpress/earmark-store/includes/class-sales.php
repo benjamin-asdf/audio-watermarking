@@ -20,7 +20,8 @@ defined( 'ABSPATH' ) || exit;
  * or as a conflict if the track has been sold exclusively in the meantime.
  */
 class Sales {
-	const PAYMENT = '_earmark_payment'; // Order meta: confirmed (see on_paid_status) or lost (cancelled or failed after a sale).
+	const PAID = '_earmark_paid'; // Order meta: somebody has confirmed the payment, see is_settled().
+	const TOLD = '_earmark_told'; // Order meta: the producer knows that the order waits.
 
 	/**
 	 * Orders whose payment was reported or confirmed during this request, id => true.
@@ -47,8 +48,10 @@ class Sales {
 		add_action( 'woocommerce_order_edit_status', array( __CLASS__, 'on_confirmation' ), 10, 2 );
 		add_action( 'woocommerce_order_status_processing', array( __CLASS__, 'on_paid_status' ), 5, 2 );
 		add_action( 'woocommerce_order_status_completed', array( __CLASS__, 'on_paid_status' ), 5, 2 );
-		add_action( 'woocommerce_payment_complete', array( __CLASS__, 'fulfil' ), 5 );
+		add_action( 'woocommerce_order_status_on-hold_to_processing', array( __CLASS__, 'on_release' ), 5, 2 );
+		add_action( 'woocommerce_payment_complete', array( __CLASS__, 'on_paid_status' ), 5 );
 		add_action( 'woocommerce_payment_complete_order_status_processing', array( __CLASS__, 'on_paid_status' ) ); // Cash on delivery, reported later.
+		add_action( 'woocommerce_order_status_changed', array( __CLASS__, 'on_status_changed' ), 10, 4 ); // After all of the above.
 
 		// The money is gone again.
 		add_action( 'woocommerce_order_status_cancelled', array( __CLASS__, 'on_cancel' ), 10, 2 );
@@ -106,20 +109,16 @@ class Sales {
 	}
 
 	/**
-	 * Whether money has arrived. WooCommerce's is_paid() only looks at the status, and cash on delivery
-	 * sets "processing" at the checkout. The date of payment alone is not enough either: WooCommerce
-	 * leaves it out when the producer sets an order with nothing but licences to "processing" by hand,
-	 * and keeps the old one when an order is cancelled.
+	 * Whether money has arrived: a gateway reported the payment, somebody moved the order from "on hold"
+	 * to "processing" or set the status by hand (all kept in PAID), or the order is completed or free.
+	 *
+	 * "Processing" alone says nothing: cash on delivery sets it at the checkout. WooCommerce's date of
+	 * payment does not help, because it is set for any order that reaches this status.
 	 *
 	 * @param \WC_Order $order Order.
 	 */
 	public static function is_settled( $order ) {
-		if ( ! $order->is_paid() ) {
-			return false;
-		}
-		$payment = $order->get_meta( self::PAYMENT );
-		return 'confirmed' === $payment || $order->has_status( 'completed' ) || (float) $order->get_total() <= 0
-			|| ( 'lost' !== $payment && $order->get_date_paid( 'edit' ) );
+		return $order->is_paid() && ( $order->get_meta( self::PAID ) || $order->has_status( 'completed' ) || (float) $order->get_total() <= 0 );
 	}
 
 	/**
@@ -132,26 +131,61 @@ class Sales {
 	}
 
 	/**
-	 * The order has a status that stands for "paid": delivers, or tells the producer what is missing.
+	 * The order has a status that stands for "paid": delivers if money has arrived.
 	 *
 	 * @param int            $order_id Order.
 	 * @param \WC_Order|null $order    The same, as the mails get it.
 	 */
 	public static function on_paid_status( $order_id, $order = null ) {
 		$order = $order instanceof \WC_Order ? $order : wc_get_order( $order_id );
-		if ( ! $order || ! self::lines( $order ) ) {
-			return;
-		}
-		if ( isset( self::$confirmed[ $order_id ] ) && ! self::is_settled( $order ) ) {
-			$order->update_meta_data( self::PAYMENT, 'confirmed' );
+		if ( $order && isset( self::$confirmed[ $order_id ] ) && self::lines( $order ) ) {
+			$order->update_meta_data( self::PAID, 1 );
 			$order->save_meta_data();
 		}
 		unset( self::$confirmed[ $order_id ] );
-		if ( self::is_settled( $order ) ) {
-			self::fulfil( $order_id );
-		} else {
-			$order->add_order_note( __( 'Earmark: this order has not been paid yet, so no track was delivered. Set it to “Completed” when you have the money. The buyer then gets the download.', 'earmark-store' ) );
+		self::fulfil( $order_id );
+	}
+
+	/**
+	 * From "on hold" to "processing": whoever did this has seen the money.
+	 *
+	 * @param int       $order_id Order.
+	 * @param \WC_Order $order    The same.
+	 */
+	public static function on_release( $order_id, $order ) {
+		self::on_confirmation( $order_id );
+		self::on_paid_status( $order_id, $order );
+	}
+
+	/**
+	 * Tells the producer, once per order, that it waits for them although WooCommerce calls it paid.
+	 *
+	 * @param int       $order_id Order.
+	 * @param string    $from     Old status.
+	 * @param string    $to       New status.
+	 * @param \WC_Order $order    Order.
+	 */
+	public static function on_status_changed( $order_id, $from, $to, $order ) {
+		if ( ! $order->is_paid() || self::is_settled( $order ) || $order->get_meta( self::TOLD ) || ! self::waiting_names( $order ) ) {
+			return;
 		}
+		$order->update_meta_data( self::TOLD, 1 );
+		$order->save_meta_data();
+		$order->add_order_note( 'Earmark: ' . self::waiting_text() );
+		self::mail_producer(
+			array(
+				'order_id' => $order_id,
+				'what'     => implode( ', ', self::waiting_names( $order ) ),
+				'state'    => self::waiting_text(),
+			)
+		);
+	}
+
+	/**
+	 * What the producer has to do with an order that waits.
+	 */
+	private static function waiting_text() {
+		return __( 'Waiting for payment, nothing has been delivered. Set the order to “Completed” when you have the money. The buyer then gets the download.', 'earmark-store' );
 	}
 
 	/**
@@ -243,10 +277,7 @@ class Sales {
 		}
 		foreach ( self::lines( $order ) as $item_id => list( $item, $licence, $product_id ) ) {
 			$old = DB::row( 'sales', 'item_id', $item_id );
-			if ( $old && ( 'cancelled' !== $old['status'] || 'pending' === $old['revoke_state'] ) ) {
-				continue; // Done before, or comes back here as soon as the old purchase ID is revoked.
-			}
-			if ( self::is_refunded( $order, $item ) ) {
+			if ( ( $old && 'cancelled' !== $old['status'] ) || self::is_refunded( $order, $item ) ) {
 				continue;
 			}
 			$track     = Track::get( $product_id );
@@ -275,10 +306,11 @@ class Sales {
 				}
 			}
 			if ( $old ) {
-				if ( ! self::renew( $old, $row ) ) {
+				$row     = self::renewed( $old, $row );
+				$sale_id = (int) $old['id'];
+				if ( 1 !== DB::update( 'sales', $row, array( 'id' => $sale_id, 'status' => 'cancelled', 'revoke_state' => $old['revoke_state'] ) ) ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
 					continue;
 				}
-				$sale_id = (int) $old['id'];
 			} else {
 				$sale_id = self::insert( $row );
 				if ( ! $sale_id ) {
@@ -288,7 +320,7 @@ class Sales {
 			if ( ! $allowed ) {
 				/* translators: %s: track */
 				$order->add_order_note( sprintf( __( 'Earmark: “%s” had already been sold exclusively when this payment arrived. Nothing was delivered. Please refund this item.', 'earmark-store' ), $row['title'] ) );
-				self::mail_producer( $sale_id );
+				self::mail_producer( self::problem( DB::row( 'sales', 'id', $sale_id ) ) );
 				continue;
 			}
 			if ( $exclusive ) {
@@ -318,23 +350,25 @@ class Sales {
 	}
 
 	/**
-	 * Makes a cancelled sale anew. The links stay the same, so that those in old mails work again.
+	 * Columns that make a cancelled sale anew. The links stay the same, so that those in old mails work
+	 * again. While the old purchase ID is still to be revoked, the sale keeps it and waits; the track
+	 * is taken from now on. See revoke_remote().
 	 *
 	 * @param array $old Sale as it was.
-	 * @param array $row Columns of the new one.
+	 * @param array $row Columns of a new one.
 	 */
-	private static function renew( array $old, array $row ) {
+	private static function renewed( array $old, array $row ) {
+		$row += array_fill_keys( array( 'document', 'work_id', 'purchase_id', 'revoke_state', 'master', 'file', 'file_format', 'job_id', 'error' ), '' );
+		if ( 'pending' === $old['revoke_state'] ) {
+			$row = array_merge( $row, array_intersect_key( $old, array_flip( array( 'work_id', 'purchase_id', 'buyer_id', 'job_id', 'revoke_state' ) ) ) );
+			if ( 'ready' === $row['status'] ) { // Has the shared file by now; fetched after the wait.
+				$row['status'] = 'preparing';
+				$row['file']   = '';
+			}
+		}
 		unset( $row['token'], $row['created_at'] );
-		$empty = array_fill_keys( array( 'document', 'work_id', 'purchase_id', 'revoke_state', 'master', 'file', 'file_format', 'job_id', 'error' ), '' );
-		return 1 === DB::update(
-			'sales',
-			$row + $empty + array( 'attempts' => 0 ),
-			array(
-				'id'           => $old['id'],
-				'status'       => 'cancelled',
-				'revoke_state' => $old['revoke_state'],
-			)
-		);
+		$row['attempts'] = 0;
+		return $row;
 	}
 
 	/**
@@ -389,7 +423,7 @@ class Sales {
 
 	/**
 	 * Order cancelled or failed after the sale (chargeback, payment confirmed by mistake): ends its sales
-	 * like a refund. The payment on record no longer counts; see is_settled().
+	 * like a refund. An earlier confirmation of the payment no longer counts.
 	 *
 	 * @param int            $order_id Order.
 	 * @param \WC_Order|null $order    The same.
@@ -397,10 +431,10 @@ class Sales {
 	public static function on_cancel( $order_id, $order = null ) {
 		$sales = self::of_order( $order_id );
 		$order = $order instanceof \WC_Order ? $order : wc_get_order( $order_id );
-		if ( ! $sales || ! $order ) {
+		if ( ! $order ) {
 			return;
 		}
-		$order->update_meta_data( self::PAYMENT, 'lost' );
+		$order->delete_meta_data( self::PAID );
 		$order->save_meta_data();
 		foreach ( $sales as $sale ) {
 			if ( ! in_array( $sale['status'], array( 'revoked', 'cancelled' ), true ) ) {
@@ -432,7 +466,7 @@ class Sales {
 	 */
 	private static function revoke( array $sale, $order, $status = 'revoked' ) {
 		$conflict = 'conflict' === $sale['status'];
-		$remote   = $sale['personal'] && ! $conflict;
+		$remote   = 'pending' === $sale['revoke_state'] || ( $sale['personal'] && ! $conflict );
 		DB::update(
 			'sales',
 			array(
@@ -450,6 +484,7 @@ class Sales {
 		$licence = json_decode( $sale['licence'], true );
 		if ( $licence['fields']['exclusive'] && ! $conflict ) {
 			Exclusive::release( $sale['product_id'], $sale['order_id'] );
+			Track::withdraw( $sale['product_id'] );
 			/* translators: %s: track */
 			$order->add_order_note( sprintf( __( 'Earmark: the exclusive sale of “%s” has ended. The track is still private; publish it again if you want to sell it.', 'earmark-store' ), $sale['title'] ) );
 		}
@@ -475,27 +510,11 @@ class Sales {
 			}
 			return;
 		}
-		$sale = DB::row( 'sales', 'id', $sale_id );
+		$sale  = DB::row( 'sales', 'id', $sale_id );
+		$again = false;
 		try {
 			if ( 'pending' === $sale['revoke_state'] ) {
-				$purchase_id = $sale['purchase_id'] ? $sale['purchase_id'] : self::find_purchase( $sale );
-				if ( $purchase_id ) {
-					Api::call( 'POST', "/api/purchases/$purchase_id/revoke" );
-				}
-				if ( $sale['job_id'] ) {
-					Marking::delete_job( $sale['job_id'] );
-				}
-				DB::update(
-					'sales',
-					array(
-						'revoke_state' => 'done',
-						'job_id'       => '',
-						'purchase_id'  => $purchase_id,
-						'error'        => '',
-						'attempts'     => 0,
-					),
-					array( 'id' => $sale_id )
-				);
+				$again = self::end_purchase( $sale );
 			}
 		} catch ( Api_Exception $e ) {
 			$attempts = (int) $sale['attempts'];
@@ -511,9 +530,60 @@ class Sales {
 		} finally {
 			DB::unlock( 'sales', 'id', $sale_id );
 		}
-		if ( 'cancelled' === $sale['status'] ) {
-			self::fulfil( $sale['order_id'] ); // Does something only if the order has been paid again.
+		if ( $again ) {
+			Sale_Marking::schedule( $sale_id );
+		} elseif ( 'cancelled' === $sale['status'] ) {
+			self::fulfil( $sale['order_id'] ); // Paid again at the very moment this changed the sale.
 		}
+	}
+
+	/**
+	 * Revokes the purchase of a sale. If earmark refuses for good, the producer is told and the sale goes
+	 * on all the same. Returns whether the buyer has paid again and now gets a new copy.
+	 *
+	 * @param array $sale Sale.
+	 * @throws Api_Exception If it is worth another try.
+	 */
+	private static function end_purchase( array $sale ) {
+		$purchase_id = $sale['purchase_id'];
+		try {
+			$purchase_id = $purchase_id ? $purchase_id : self::find_purchase( $sale );
+			if ( $purchase_id ) {
+				Api::call( 'POST', "/api/purchases/$purchase_id/revoke" );
+			}
+		} catch ( Api_Exception $e ) {
+			if ( ! $e->permanent ) {
+				throw $e;
+			}
+			$order = wc_get_order( $sale['order_id'] );
+			if ( $order ) {
+				/* translators: 1: purchase ID or buyer ID, 2: track, 3: reason */
+				$order->add_order_note( sprintf( __( 'Earmark: the ID %1$s in the buyer’s old copy of “%2$s” could not be revoked: %3$s It is not tried again. The download is closed, but earmark still shows the old licence as valid.', 'earmark-store' ), $purchase_id ? $purchase_id : $sale['buyer_id'], $sale['title'], html_entity_decode( $e->getMessage(), ENT_QUOTES, 'UTF-8' ) ) );
+			}
+		}
+		if ( $sale['job_id'] ) {
+			Marking::delete_job( $sale['job_id'] );
+		}
+		$done = array(
+			'revoke_state' => 'done',
+			'job_id'       => '',
+			'purchase_id'  => $purchase_id,
+			'error'        => '',
+			'attempts'     => 0,
+		);
+		do { // The order may be paid again or refunded meanwhile.
+			$now = DB::row( 'sales', 'id', $sale['id'] );
+			if ( ! $now ) {
+				return false;
+			}
+			$again = 'preparing' === $now['status'];
+			$new   = array(
+				'work_id'     => '',
+				'purchase_id' => '',
+				'buyer_id'    => $now['personal'] ? bin2hex( random_bytes( 16 ) ) : '',
+			);
+		} while ( 1 !== DB::update( 'sales', ( $again ? $new : array() ) + $done, array( 'id' => $sale['id'], 'status' => $now['status'] ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
+		return $again;
 	}
 
 	/**
@@ -561,7 +631,7 @@ class Sales {
 		if ( 'failed' === $sale['status'] ) {
 			/* translators: 1: track, 2: error */
 			$order->add_order_note( sprintf( __( 'Earmark: the file for “%1$s” could not be prepared: %2$s Use “Try again” at the item.', 'earmark-store' ), $sale['title'], $sale['error'] ) );
-			self::mail_producer( $sale['id'] );
+			self::mail_producer( self::problem( $sale ) );
 		} elseif ( 'ready' === $sale['status'] ) {
 			$open = wp_list_filter( self::of_order( $sale['order_id'] ), array( 'status' => 'preparing' ) );
 			if ( ! $open ) {
@@ -572,13 +642,26 @@ class Sales {
 	}
 
 	/**
+	 * A sale as mail_producer() takes it.
+	 *
+	 * @param array $sale Sale.
+	 */
+	private static function problem( array $sale ) {
+		return array(
+			'order_id' => $sale['order_id'],
+			'what'     => $sale['artist'] . ' – ' . $sale['title'],
+			'state'    => self::admin_state( $sale ),
+		);
+	}
+
+	/**
 	 * Tells the producer that a sale needs attention.
 	 *
-	 * @param int $sale_id Sale.
+	 * @param array $problem order_id, what (tracks), state (in words).
 	 */
-	private static function mail_producer( $sale_id ) {
+	private static function mail_producer( array $problem ) {
 		$mails = WC()->mailer()->get_emails();
-		$mails['Earmark_Sale_Problem']->trigger( DB::row( 'sales', 'id', $sale_id ) );
+		$mails['Earmark_Sale_Problem']->trigger( $problem );
 	}
 
 	/**
@@ -623,15 +706,14 @@ class Sales {
 			case 'ready':
 				return self::is_settled( $order ) ? '' : __( 'Downloads are paused because this order is not paid.', 'earmark-store' );
 			case 'preparing':
-				return __( 'Your personal copy is being prepared. This usually takes a few minutes. You will get an email when it is ready.', 'earmark-store' );
+				return (int) $sale['attempts'] > 1 // One is counted while an upload runs.
+					? __( 'Your copy takes longer than usual. It is tried again automatically. You will get an email when it is ready.', 'earmark-store' )
+					: __( 'Your personal copy is being prepared. This usually takes a few minutes. You will get an email when it is ready.', 'earmark-store' );
 			case 'failed':
 				return __( 'Your copy is delayed. The seller has been told and will take care of it. You will get an email when it is ready.', 'earmark-store' );
 			case 'conflict':
 				return __( 'This track was sold exclusively to someone else before your payment arrived. The seller will refund you.', 'earmark-store' );
 			case 'cancelled':
-				if ( self::is_settled( $order ) ) {
-					return __( 'Your personal copy is being prepared. This usually takes a few minutes. You will get an email when it is ready.', 'earmark-store' );
-				}
 				return self::is_unpaid( $order ) ? self::unpaid_message() : __( 'This order was cancelled or its payment failed. The licence is not valid.', 'earmark-store' );
 			default:
 				return __( 'This purchase was refunded. The licence is no longer valid.', 'earmark-store' );
@@ -818,7 +900,7 @@ class Sales {
 			'cancelled' => __( 'Order cancelled or payment failed: licence and download have ended', 'earmark-store' ),
 		);
 		$state  = $states[ $sale['status'] ];
-		if ( 'pending' === $sale['revoke_state'] ) {
+		if ( 'pending' === $sale['revoke_state'] && in_array( $sale['status'], array( 'revoked', 'cancelled' ), true ) ) {
 			$state = __( 'Download closed, the purchase ID is being revoked', 'earmark-store' );
 		}
 		return $state . ( $sale['error'] ? '. ' . $sale['error'] : '' );
@@ -835,7 +917,7 @@ class Sales {
 		if ( ! $sale ) {
 			$order = $item instanceof \WC_Order_Item_Product ? $item->get_order() : null;
 			if ( $order && self::is_unpaid( $order ) && isset( self::lines( $order )[ $item_id ] ) ) {
-				echo '<div class="earmark-admin-sale"><p><strong>Earmark:</strong> ' . esc_html__( 'Waiting for payment, nothing has been delivered. Set the order to “Completed” when you have the money.', 'earmark-store' ) . '</p></div>';
+				echo '<div class="earmark-admin-sale"><p><strong>Earmark:</strong> ' . esc_html( self::waiting_text() ) . '</p></div>';
 			}
 			return;
 		}

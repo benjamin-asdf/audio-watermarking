@@ -237,7 +237,8 @@ async function cashOnDelivery() {
     'nothing is delivered before the money is there, and the buyer sees why');
   check((await mails('berta.' + run)).at(-1)?.message.includes('confirmed your payment'), 'so does the order mail');
   await admin.goto(shop + `/wp-admin/admin.php?page=wc-orders&action=edit&id=${order}`);
-  check(await admin.getByText('Waiting for payment, nothing has been delivered').count() === 1, 'the producer sees that the order waits');
+  check(await admin.locator('.earmark-admin-sale', {hasText: 'Waiting for payment, nothing has been delivered'}).count() === 1, 'the producer sees at the item that the order waits');
+  check((await mails('producer@')).filter((m) => /needs your attention/.test(m.subject) && m.message.includes('Waiting for payment')).length === 1, 'and has got one mail about it');
   await shot(admin, '13-order-cod');
   await admin.selectOption('#order_status', 'wc-completed');
   await admin.locator('button.save_order').first().click();
@@ -313,7 +314,7 @@ async function buyPersonal(id) {
   await shot(bad.page, '17-thankyou-failed');
   await admin.goto(shop + '/wp-admin/admin.php?page=earmark-store');
   await shot(admin, '18-setup-attention');
-  check((await mails('producer@')).some((m) => /needs your attention/.test(m.subject)), 'the producer got a mail');
+  check((await mails('producer@')).some((m) => /needs your attention/.test(m.subject) && m.message.includes('Not delivered')), 'the producer got a mail');
   await admin.getByRole('link', {name: 'Try again'}).first().click();
   await bad.page.getByRole('link', {name: 'Download track (WAV)'}).waitFor({timeout: 150000});
   check(true, 'after "Try again" the buyer gets the file');

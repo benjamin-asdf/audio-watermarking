@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-28T20:52:29+00:00\n"
+"POT-Creation-Date: 2026-12-28T22:01:55+00:00\n"
 "Project-Id-Version: Earmark Store 0.2.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/earmark-store\n"
 "X-Domain: earmark-store\n"
@@ -261,8 +261,8 @@ msgid "The list of licences could not be loaded from earmark. Please reload this
 msgstr ""
 
 #: includes/class-admin.php:286
-#: includes/class-sales.php:782
-#: includes/class-track.php:487
+#: includes/class-sales.php:864
+#: includes/class-track.php:500
 msgid "Licence"
 msgstr ""
 
@@ -313,7 +313,7 @@ msgstr ""
 #: includes/class-looks.php:208
 #: includes/class-modules.php:117
 #: includes/class-plan.php:98
-#: includes/class-sales.php:878
+#: includes/class-sales.php:960
 msgid "You are not allowed to do this."
 msgstr ""
 
@@ -554,7 +554,7 @@ msgstr ""
 #: includes/class-marking.php:230
 #: includes/class-marking.php:354
 #: includes/class-marking.php:520
-#: includes/class-marking.php:705
+#: includes/class-marking.php:708
 msgid "earmark sent an unexpected answer."
 msgstr ""
 
@@ -1164,20 +1164,20 @@ msgstr ""
 msgid "The preview could not be saved in the uploads folder."
 msgstr ""
 
-#: includes/class-marking.php:679
+#: includes/class-marking.php:682
 msgid "The track itself is not ready. Fix the track, then try again here."
 msgstr ""
 
-#: includes/class-marking.php:708
+#: includes/class-marking.php:711
 msgid "This purchase has been revoked at earmark."
 msgstr ""
 
-#: includes/class-marking.php:750
+#: includes/class-marking.php:753
 msgid "There is not enough free space on your web server for the buyer’s copy."
 msgstr ""
 
 #. translators: 1: reason, 2: track
-#: includes/class-marking.php:774
+#: includes/class-marking.php:777
 #, php-format
 msgid "Earmark: %1$s The buyer of “%2$s” got the file with the track ID instead of a personal copy."
 msgstr ""
@@ -1513,174 +1513,179 @@ msgstr ""
 msgid "Earmark Store needs WooCommerce. Please install and activate it."
 msgstr ""
 
-#: includes/class-sales.php:153
-msgid "Earmark: this order has not been paid yet, so no track was delivered. Set it to “Completed” when you have the money. The buyer then gets the download."
+#: includes/class-sales.php:188
+msgid "Waiting for payment, nothing has been delivered. Set the order to “Completed” when you have the money. The buyer then gets the download."
 msgstr ""
 
 #. translators: %s: track
-#: includes/class-sales.php:199
+#: includes/class-sales.php:233
 #, php-format
 msgid "“%s” has just been sold exclusively and is no longer available. Please remove it from your cart."
 msgstr ""
 
 #. translators: %s: track
-#: includes/class-sales.php:205
+#: includes/class-sales.php:239
 #, php-format
 msgid "Someone else is buying the exclusive licence for “%s” right now. Please choose another licence or try again later."
 msgstr ""
 
 #. translators: %s: track
-#: includes/class-sales.php:290
+#: includes/class-sales.php:322
 #, php-format
 msgid "Earmark: “%s” had already been sold exclusively when this payment arrived. Nothing was delivered. Please refund this item."
 msgstr ""
 
 #. translators: %s: track
-#: includes/class-sales.php:298
+#: includes/class-sales.php:330
 #, php-format
 msgid "Earmark: exclusive licence for “%s” sold. The track has left the store."
 msgstr ""
 
 #. translators: %s: track
-#: includes/class-sales.php:454
+#: includes/class-sales.php:489
 #, php-format
 msgid "Earmark: the exclusive sale of “%s” has ended. The track is still private; publish it again if you want to sell it."
 msgstr ""
 
 #. translators: %s: track
-#: includes/class-sales.php:458
+#: includes/class-sales.php:493
 #, php-format
 msgid "Earmark: this order was cancelled or its payment failed. Licence and download for “%s” have ended."
 msgstr ""
 
 #. translators: %s: track
-#: includes/class-sales.php:461
+#: includes/class-sales.php:496
 #, php-format
 msgid "Earmark: licence and download for “%s” revoked."
 msgstr ""
 
+#. translators: 1: purchase ID or buyer ID, 2: track, 3: reason
+#: includes/class-sales.php:561
+#, php-format
+msgid "Earmark: the ID %1$s in the buyer’s old copy of “%2$s” could not be revoked: %3$s It is not tried again. The download is closed, but earmark still shows the old licence as valid."
+msgstr ""
+
 #. translators: 1: track, 2: error
-#: includes/class-sales.php:563
+#: includes/class-sales.php:633
 #, php-format
 msgid "Earmark: the file for “%1$s” could not be prepared: %2$s Use “Try again” at the item."
 msgstr ""
 
-#: includes/class-sales.php:624
+#: includes/class-sales.php:707
 msgid "Downloads are paused because this order is not paid."
 msgstr ""
 
-#: includes/class-sales.php:626
-#: includes/class-sales.php:633
+#: includes/class-sales.php:710
+msgid "Your copy takes longer than usual. It is tried again automatically. You will get an email when it is ready."
+msgstr ""
+
+#: includes/class-sales.php:711
 msgid "Your personal copy is being prepared. This usually takes a few minutes. You will get an email when it is ready."
 msgstr ""
 
-#: includes/class-sales.php:628
+#: includes/class-sales.php:713
 msgid "Your copy is delayed. The seller has been told and will take care of it. You will get an email when it is ready."
 msgstr ""
 
-#: includes/class-sales.php:630
+#: includes/class-sales.php:715
 msgid "This track was sold exclusively to someone else before your payment arrived. The seller will refund you."
 msgstr ""
 
-#: includes/class-sales.php:635
+#: includes/class-sales.php:717
 msgid "This order was cancelled or its payment failed. The licence is not valid."
 msgstr ""
 
-#: includes/class-sales.php:637
+#: includes/class-sales.php:719
 msgid "This purchase was refunded. The licence is no longer valid."
 msgstr ""
 
-#: includes/class-sales.php:645
+#: includes/class-sales.php:727
 msgid "Your download appears here as soon as the seller has confirmed your payment."
 msgstr ""
 
-#: includes/class-sales.php:676
+#: includes/class-sales.php:758
 #, php-format
 msgid "Download track (%s)"
 msgstr ""
 
-#: includes/class-sales.php:677
+#: includes/class-sales.php:759
 msgid "Download licence"
 msgstr ""
 
-#: includes/class-sales.php:680
+#: includes/class-sales.php:762
 msgid "Please credit it like this:"
 msgstr ""
 
 #. translators: 1: licence name, 2: version number
-#: includes/class-sales.php:696
+#: includes/class-sales.php:778
 #, php-format
 msgid "Licence: %1$s (version %2$d)"
 msgstr ""
 
-#: includes/class-sales.php:706
-#: includes/class-sales.php:757
+#: includes/class-sales.php:788
+#: includes/class-sales.php:839
 msgid "Your music"
 msgstr ""
 
-#: includes/class-sales.php:751
+#: includes/class-sales.php:833
 msgid "Track:"
 msgstr ""
 
-#: includes/class-sales.php:752
+#: includes/class-sales.php:834
 msgid "Licence:"
 msgstr ""
 
-#: includes/class-sales.php:782
+#: includes/class-sales.php:864
 msgid "Track"
 msgstr ""
 
-#: includes/class-sales.php:813
+#: includes/class-sales.php:895
 msgid "The buyer’s file is being prepared"
 msgstr ""
 
-#: includes/class-sales.php:814
+#: includes/class-sales.php:896
 msgid "Delivered"
 msgstr ""
 
-#: includes/class-sales.php:815
+#: includes/class-sales.php:897
 msgid "Not delivered: needs your attention"
 msgstr ""
 
-#: includes/class-sales.php:816
+#: includes/class-sales.php:898
 msgid "Not delivered: the track had already been sold exclusively. Please refund this item"
 msgstr ""
 
-#: includes/class-sales.php:817
+#: includes/class-sales.php:899
 msgid "Refunded: licence and download revoked"
 msgstr ""
 
-#: includes/class-sales.php:818
+#: includes/class-sales.php:900
 msgid "Order cancelled or payment failed: licence and download have ended"
 msgstr ""
 
-#: includes/class-sales.php:822
+#: includes/class-sales.php:904
 msgid "Download closed, the purchase ID is being revoked"
 msgstr ""
 
-#: includes/class-sales.php:838
-msgid "Waiting for payment, nothing has been delivered. Set the order to “Completed” when you have the money."
-msgstr ""
-
 #. translators: 1: licence name, 2: version number
-#: includes/class-sales.php:846
+#: includes/class-sales.php:928
 #, php-format
 msgid "Licence %1$s, version %2$d"
 msgstr ""
 
-#: includes/class-sales.php:848
+#: includes/class-sales.php:930
 msgid "Buyer ID sent to earmark:"
 msgstr ""
 
-#: includes/class-sales.php:850
+#: includes/class-sales.php:932
 msgid "Purchase ID in the buyer’s file:"
 msgstr ""
 
-#: includes/class-sales.php:853
+#: includes/class-sales.php:935
 msgid "Track ID in the file:"
 msgstr ""
 
-#: includes/class-sales.php:857
+#: includes/class-sales.php:939
 msgid "Try again now"
 msgstr ""
 
@@ -1948,12 +1953,12 @@ msgid "Sold exclusively"
 msgstr ""
 
 #. translators: 1: licence name, 2: error
-#: includes/class-track.php:195
+#: includes/class-track.php:197
 #, php-format
 msgid "The licence “%1$s” is not offered yet: %2$s"
 msgstr ""
 
-#: includes/class-track.php:477
+#: includes/class-track.php:490
 msgid "Listen and choose a licence"
 msgstr ""
 
@@ -1978,7 +1983,7 @@ msgid "Earmark: sale needs attention"
 msgstr ""
 
 #: includes/emails.php:89
-msgid "Sent to you when a buyer’s file could not be prepared or a sale has to be refunded."
+msgid "Sent to you when a buyer’s file could not be prepared, a sale has to be refunded, or an order waits for you to confirm the payment."
 msgstr ""
 
 #: includes/emails.php:98
@@ -1989,7 +1994,7 @@ msgstr ""
 msgid "A sale needs your attention"
 msgstr ""
 
-#. translators: 1: order number, 2: artist and title
+#. translators: 1: order number, 2: tracks
 #: includes/emails.php:129
 #, php-format
 msgid "Order %1$s: %2$s"
