@@ -3,10 +3,14 @@
   stored. Scopes: `read` (GET on own data, video reports) and `store` (everything a session may do,
   except managing keys)."
   (:require [clojure.string :as str]
+            [next.jdbc :as jdbc]
             [wm.auth :as auth]
-            [wm.db :as db]))
+            [wm.db :as db]
+            [wm.refusal :refer [refuse!]]))
 
 (def prefix "emk_")
+
+(def max-keys-per-account 20)
 
 (def NewKey
   [:map
@@ -25,10 +29,17 @@
   "Returns the entry plus :key, the only time the key itself is available."
   [{:keys [ds]} account-id {:keys [name scopes]}]
   (let [k (str prefix (auth/random-token))
-        row (db/q1 ds ["INSERT INTO api_keys (account_id, name, key_hash, scopes)
-                        VALUES (?, ?, ?, string_to_array(?, ','))
-                        RETURNING id, name, scopes, created_at, last_used_at"
-                       account-id (str/trim name) (auth/sha256 k) (str/join "," (distinct scopes))])]
+        row (jdbc/with-transaction [tx ds]
+              (db/lock-account! tx account-id)
+              (when (<= max-keys-per-account
+                        (:n (db/q1 tx ["SELECT count(*) AS n FROM api_keys
+                                        WHERE account_id = ? AND revoked_at IS NULL" account-id])))
+                (refuse! 409 (str "You can have at most " max-keys-per-account
+                                  " API keys. Revoke one you don't use first.")))
+              (db/q1 tx ["INSERT INTO api_keys (account_id, name, key_hash, scopes)
+                          VALUES (?, ?, ?, string_to_array(?, ','))
+                          RETURNING id, name, scopes, created_at, last_used_at"
+                         account-id (str/trim name) (auth/sha256 k) (str/join "," (distinct scopes))]))]
     (assoc (entry row) :key k)))
 
 (defn list-own

@@ -10,3 +10,8 @@
   (if account-id
     (licences/usable-licence system account-id id version)
     (licences/licence system id version)))
+
+(defn hold!
+  "Within the transaction that stores a reference to it, keeps a licence from being deleted."
+  [tx {:keys [id]}]
+  (licences/hold! tx id))

@@ -1,9 +1,35 @@
 (ns wm.uploads
-  "Helpers for uploaded audio, shared by the direct marking call and the marking queue."
+  "Helpers for uploaded audio, shared by reading, the direct marking call and the marking queue."
   (:require [clojure.string :as str])
-  (:import (java.io File)))
+  (:import (java.io File FileOutputStream InputStream)))
 
 (def max-bytes (* 300 1024 1024))
+
+(def min-free-bytes
+  "Uploads are refused below this much free disk space, whoever asks."
+  (* 3 1024 1024 1024))
+
+(def ^:private buffer-bytes (* 64 1024))
+
+(defn receive!
+  "Writes a request body to file, through a small buffer. Returns nil, or why the upload is refused:
+  :empty | :too-large | :disk-full. The caller removes the file, also when the client goes away and
+  this throws."
+  [^InputStream body ^File file]
+  (if (nil? body)
+    :empty
+    (let [buffer (byte-array buffer-bytes)]
+      (with-open [in body
+                  out (FileOutputStream. file)]
+        (loop [size 0 chunk 0]
+          (let [n (.read in buffer)]
+            (cond
+              (neg? n) (when (zero? size) :empty)
+              (< max-bytes (+ size n)) :too-large
+              ;; Every 16 MB: other uploads fill the disk at the same time.
+              (and (zero? (mod chunk 256)) (< (.getUsableSpace (.getParentFile file)) min-free-bytes)) :disk-full
+              :else (do (.write out buffer 0 n)
+                        (recur (+ size n) (inc chunk))))))))))
 
 (defn delete-tree
   [^File dir]

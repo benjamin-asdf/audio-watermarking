@@ -9,6 +9,7 @@
             [clojure.string :as str]
             [next.jdbc :as jdbc]
             [wm.db :as db]
+            [wm.plans :as plans]
             [wm.uploads :as uploads]
             [wm.works :as works])
   (:import (java.io File)
@@ -22,9 +23,7 @@
   "Jobs of one account that may have files on the server at the same time, finished ones included."
   5)
 
-(def min-free-bytes
-  "New uploads are refused below this much free disk space, whoever asks."
-  (* 3 1024 1024 1024))
+(def min-free-bytes uploads/min-free-bytes)
 
 (def ^:private poll-seconds 5)
 
@@ -66,14 +65,14 @@
      :peaks (when done? peaks)}))
 
 (defn- target-error
-  "Why this account cannot mark with this ID now, or nil."
-  [{:keys [ds]} account-id kind earmark-id]
+  "Why this account cannot mark with this ID now, or nil. Throws the 402 of wm.plans."
+  [{:keys [ds] :as system} account-id kind earmark-id]
   (case kind
     "work" (case (:status (db/q1 ds ["SELECT status FROM works WHERE id = ? AND account_id = ?"
                                      earmark-id account-id]))
              nil :not-found
              "final" :already-final
-             nil)
+             (plans/check-work! system ds account-id))
     "purchase" (let [p (db/q1 ds ["SELECT p.revoked_at FROM purchases p JOIN works w ON w.id = p.work_id
                                    WHERE p.id = ? AND w.account_id = ?" earmark-id account-id])]
                  (cond (nil? p) :not-found
@@ -100,12 +99,10 @@
     (try
       (let [in (input-file system {:id id :name name})]
         (io/make-parents in)
-        (io/copy body in)
-        (cond
-          (zero? (.length in)) {:error :empty}
-          (> (.length in) uploads/max-bytes) {:error :too-large}
-          :else
+        (if-let [error (uploads/receive! body in)]
+          {:error error}
           (do (vreset! queued (db/q1 ds ["UPDATE jobs SET status = 'queued' WHERE id = ? RETURNING *" id]))
+              (when-not @queued (throw (ex-info "the upload took too long and was swept" {})))
               (.release ^Semaphore jobs-wake)
               {:job (view @queued)})))
       (finally
@@ -220,7 +217,8 @@
   "Registers the marked file. Refuses if the work was registered with another file in the meantime
   (/embed, desktop app); the same file means an earlier attempt of this job got this far."
   [{:keys [ds] :as system} {:keys [account-id earmark-id]} {:keys [fingerprint sha256]}]
-  (works/finalize! system account-id earmark-id {:fingerprint fingerprint :audio-sha256 sha256})
+  (run-step "Could not register this work" works/finalize! system account-id earmark-id
+            {:fingerprint fingerprint :audio-sha256 sha256})
   (when-not (= sha256 (:sha (db/q1 ds ["SELECT audio_sha256 AS sha FROM works WHERE id = ?" earmark-id])))
     (refuse! "This work was registered with another file in the meantime.")))
 
@@ -280,7 +278,7 @@
     (delete-files! system id))
   (doseq [{:keys [id]} (db/q ds ["SELECT id FROM jobs
                                   WHERE (status IN ('done', 'failed') AND finished_at < now() - interval '24 hours')
-                                     OR (status = 'uploading' AND created_at < now() - interval '1 hour')"])]
+                                     OR (status = 'uploading' AND created_at < now() - interval '6 hours')"])]
     (delete-files! system id)
     (db/q1 ds ["DELETE FROM jobs WHERE id = ?" id]))
   (doseq [{:keys [id status] :as job} (db/q ds ["SELECT id, name, status FROM jobs WHERE status IN ('done', 'failed')"])]

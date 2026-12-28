@@ -56,6 +56,12 @@
   [ds sqlvec]
   (jdbc/execute-one! ds sqlvec opts))
 
+(defn lock-account!
+  "Until the transaction tx ends, others that lock this account wait here: for limits per account
+  that must hold under concurrency."
+  [tx account-id]
+  (q1 tx ["SELECT id FROM accounts WHERE id = ? FOR NO KEY UPDATE" account-id]))
+
 (defn insert!
   [ds table row]
   (sql/insert! ds table row opts))

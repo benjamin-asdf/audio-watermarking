@@ -4,6 +4,9 @@ CREATE TABLE IF NOT EXISTS accounts (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- What the account may use, see wm.plans. Changed with wm.admin only.
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS plan text NOT NULL DEFAULT 'free' CHECK (plan IN ('free', 'pro'));
+
 -- Magic-link tokens: single use, short lived. Only hashes are stored.
 CREATE TABLE IF NOT EXISTS login_tokens (
   token_hash bytea PRIMARY KEY,
@@ -35,6 +38,8 @@ CREATE TABLE IF NOT EXISTS works (
   created_at timestamptz NOT NULL DEFAULT now(),
   finalized_at timestamptz
 );
+
+CREATE INDEX IF NOT EXISTS works_by_account ON works (account_id);
 
 -- Public record, versioned. Each version's canonical JSON is timestamped with OpenTimestamps.
 CREATE TABLE IF NOT EXISTS work_versions (

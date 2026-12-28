@@ -11,15 +11,19 @@
             [reitit.ring.middleware.muuntaja :as muuntaja]
             [reitit.ring.middleware.parameters :as parameters]
             [wm.auth :as auth]
+            [wm.bodies :as bodies]
             [wm.keys :as keys]
             [wm.licences :as licences]
+            [wm.plans :as plans]
+            [wm.refusal :as refusal]
             [wm.store-api :as store-api]
             [wm.uploads :as uploads]
             [wm.videos :as videos]
             [wm.works :as works])
   (:import (java.io File FileInputStream)
            (java.nio.file Files)
-           (java.nio.file.attribute FileAttribute)))
+           (java.nio.file.attribute FileAttribute)
+           (java.util.concurrent Semaphore TimeUnit)))
 
 (def WorkId [:re #"^\d{1,20}$"])
 
@@ -63,57 +67,99 @@
 
          :else {:status 403 :body {:error "This API key is not allowed to do this."}})))))
 
-(def max-upload-bytes uploads/max-bytes)
+(def ^:private direct-uploads
+  "Uploads to /detect and /embed that may be on their way or on disk at the same time. The rest of
+  the server's threads and disk stay free for everything else."
+  (Semaphore. 20))
+
+(def ^:private detections
+  "One engine process reads at a time: it uses all cores and up to 1 GB for a 300 MB file. The others
+  wait with their upload on disk."
+  (Semaphore. 1))
+
+(def ^:private detection-wait-seconds 240)
+
+(def ^:private upload-errors
+  {:empty [400 "The upload is empty. Send the audio as the raw request body."]
+   :too-large [413 "file too large"]
+   :disk-full [503 "The server is out of space for uploads right now. Try again later."]
+   :busy [503 "Too many files are being processed right now. Try again in a few minutes."]})
+
+(defn- upload-error [k] (let [[status message] (upload-errors k)] {:status status :body {:error message}}))
+
+(defn- with-upload
+  "Writes the request's body to (io/file dir filename) in a new temp dir and calls (f file), or answers
+  why the upload is refused. The temp dir is gone when this returns or throws."
+  [{:keys [body]} filename f]
+  (if-not (.tryAcquire ^Semaphore direct-uploads)
+    (upload-error :busy)
+    (try
+      (let [dir (.toFile (Files/createTempDirectory "wm-upload" (make-array FileAttribute 0)))]
+        (try
+          (let [file (io/file dir filename)]
+            (if-let [error (uploads/receive! body file)]
+              (upload-error error)
+              (f file)))
+          (finally (uploads/delete-tree dir))))
+      (finally (.release ^Semaphore direct-uploads)))))
 
 (defn- detect-upload
   "Website read flow: audio is processed in a temp file and deleted, never stored."
   [{:keys [detect] :as system} request]
-  (let [tmp (File/createTempFile "wm-upload" ".audio")]
-    (try
-      (with-open [in (:body request)]
-        (io/copy in tmp))
-      (if (> (.length tmp) max-upload-bytes)
-        {:status 413 :body {:error "file too large"}}
-        (let [{:keys [candidates fingerprint]} (detect tmp)]
-          {:status 200 :body (works/lookup system candidates fingerprint)}))
-      (finally (.delete tmp)))))
+  (with-upload request "upload.audio"
+    (fn [file]
+      (if-not (.tryAcquire ^Semaphore detections detection-wait-seconds TimeUnit/SECONDS)
+        (upload-error :busy)
+        (let [{:keys [candidates fingerprint]} (try (detect file) (finally (.release ^Semaphore detections)))]
+          {:status 200 :body (works/lookup system candidates fingerprint)})))))
+
+(defn- mark-and-register!
+  "Marks file for the pending work w and answers with the marked copy. Needs the embed lock."
+  [{:keys [ds embed] :as system} account-id w ^File file name fmt]
+  (let [out (io/file (.getParentFile file) (str "marked." fmt))
+        {:keys [error verified fingerprint sha256]}
+        (try (embed file out (:payload-hex w))
+             (catch clojure.lang.ExceptionInfo e {:error (or (:error (ex-data e)) (ex-message e))}))]
+    (cond
+      error {:status 422 :body {:error (str "Could not mark this file: " error)}}
+      (not verified) {:status 422 :body {:error "The mark could not be read back from the result. Try a longer or louder track."}}
+      :else
+      (let [stream (FileInputStream. ^File out)
+            registered? (try (works/finalize! system account-id (:id w) {:fingerprint fingerprint :audio-sha256 sha256})
+                             (works/registered-with? ds (:id w) sha256)
+                             (catch Throwable e (.close stream) (throw e)))]
+        (if registered?
+          {:status 200
+           :headers {"Content-Type" (if (= fmt "wav") "audio/wav" "audio/flac")
+                     "Content-Disposition" (str "attachment; filename=\"" (uploads/download-name name (str "marked." fmt)) "\"")}
+           :body stream}
+          (do (.close stream)
+              {:status 409 :body {:error "This work was registered with another file in the meantime."}}))))))
 
 (defn- embed-upload
   "Website mark flow: the upload is marked in a temp dir, the work finalized and timestamped, the
   marked copy streamed back. Both files are unlinked before the response goes out (the open stream
-  keeps the data until it is closed), so nothing stays on disk. One job at a time."
-  [{:keys [ds embed embed-lock] :as system} {:keys [account-id body] :as r}]
+  keeps the data until it is closed), so nothing stays on disk. One job at a time: refused before the
+  upload while another one runs, and again after it, because uploading does not hold the lock."
+  [{:keys [ds ^Semaphore embed-lock] :as system} {:keys [account-id] :as r}]
   (let [id (work-id r)
         {:keys [format name]} (get-in r [:parameters :query])
-        fmt (or format "flac")
-        w (works/pending-own ds account-id id)]
+        busy {:status 429 :body {:error "Another track is being marked right now. Try again in a minute."}}]
     (cond
-      (nil? w) (do (some-> body .close) (not-found))
-      (not (.tryAcquire ^java.util.concurrent.Semaphore embed-lock))
-      (do (some-> body .close) {:status 429 :body {:error "Another track is being marked right now. Try again in a minute."}})
+      (nil? (works/pending-own ds account-id id)) (not-found)
+      (zero? (.availablePermits embed-lock)) busy
       :else
-      (let [dir (.toFile (Files/createTempDirectory "wm-embed" (make-array FileAttribute 0)))]
-        (try
-          (let [in (io/file dir (str "input." (uploads/safe-ext name)))
-                out (io/file dir (str "marked." fmt))]
-            (with-open [b body] (io/copy b in))
-            (if (> (.length in) max-upload-bytes)
-              {:status 413 :body {:error "file too large"}}
-              (let [rep (try (embed in out (:payload-hex w))
-                             (catch clojure.lang.ExceptionInfo e {:error (or (:error (ex-data e)) (ex-message e))}))]
-                (cond
-                  (:error rep) {:status 422 :body {:error (str "Could not mark this file: " (:error rep))}}
-                  (not (:verified rep)) {:status 422 :body {:error "The mark could not be read back from the result. Try a longer or louder track."}}
-                  :else
-                  (let [stream (FileInputStream. out)]
-                    (works/finalize! system account-id id {:fingerprint (:fingerprint rep) :audio-sha256 (:sha256 rep)})
-                    {:status 200
-                     :headers {"Content-Type" (if (= fmt "wav") "audio/wav" "audio/flac")
-                               "Content-Disposition" (str "attachment; filename=\"" (uploads/download-name name (str "marked." fmt)) "\"")}
-                     :body stream})))))
-          (finally
-            (uploads/delete-tree dir)
-            (.release ^java.util.concurrent.Semaphore embed-lock)))))))
+      (do
+        (plans/check-work! system ds account-id)
+        (with-upload r (str "input." (uploads/safe-ext name))
+          (fn [file]
+            (if-not (.tryAcquire embed-lock)
+              busy
+              (try
+                (if-let [w (works/pending-own ds account-id id)]
+                  (mark-and-register! system account-id w file name (or format "flac"))
+                  (not-found))
+                (finally (.release embed-lock))))))))))
 
 (defn- save-record
   "Calls (save record) with the request's record, its licence reference checked and completed."
@@ -123,13 +169,9 @@
     {:status 422 :body {:error "This licence does not exist or belongs to another account."}}))
 
 (defn- save-licence
-  "201 with the licence (save) returns, 404 for nil, or the reason a document was refused."
-  [save]
-  (try
-    (if-let [l (save)] {:status 201 :body l} (not-found))
-    (catch clojure.lang.ExceptionInfo e
-      (let [{:keys [status error]} (ex-data e)]
-        (if (and status error) {:status status :body {:error error}} (throw e))))))
+  "201 with the licence, 404 for nil."
+  [licence]
+  (if licence {:status 201 :body licence} (not-found)))
 
 (defn- licence-document
   "Uploaded by anyone with an account, so browsers must download it, never render or sniff it."
@@ -162,15 +204,22 @@
                                :handler (fn [r] (if (keys/revoke! system (:account-id r) (:id (path r)))
                                                   {:status 204}
                                                   (not-found)))}})]]
+     ["/me/plan" (merge authed {:get {:handler (fn [r] {:status 200 :body (plans/view system (:account-id r))})}})]
      ["/me/licences"
       ["" (merge authed
                  {:get {:handler (fn [r] {:status 200 :body {:licences (licences/list-own system (:account-id r))}})}
                   :post {:parameters {:body licences/NewLicence}
-                         :handler (fn [r] (save-licence #(licences/create! system (:account-id r) (body r))))}})]
+                         :handler (fn [r] (save-licence (licences/create! system (:account-id r) (body r))))}})]
+      ["/:id" (merge authed
+                     {:delete {:parameters {:path [:map [:id :string]]}
+                               :handler (fn [r] (case (licences/delete! system (:account-id r) (:id (path r)))
+                                                  :deleted {:status 204}
+                                                  :used {:status 409 :body {:error "This licence is used by a track or a sale and has to stay."}}
+                                                  (not-found)))}})]
       ["/:id/versions" (merge authed
                               {:post {:parameters {:path [:map [:id :string]] :body licences/NewLicence}
-                                      :handler (fn [r] (save-licence #(licences/add-version! system (:account-id r)
-                                                                                             (:id (path r)) (body r))))}})]]
+                                      :handler (fn [r] (save-licence (licences/add-version! system (:account-id r)
+                                                                                            (:id (path r)) (body r))))}})]]
      ;; Conflicting on purpose: the router takes the first match, and no licence has the id "presets".
      ["/licences/presets" {:conflicting true
                            :get {:handler (fn [_] {:status 200 :body {:licences (licences/latest-presets system)}})}}]
@@ -324,6 +373,8 @@
                                     :body (assoc (select-keys (rc/encode-error (ex-data e)) [:in :humanized])
                                                  :error "The request is not valid.")})
            :muuntaja/decode (fn [_ _] {:status 400 :body {:error "The request body could not be parsed."}})
+           ;; (wm.refusal/refuse! ...) anywhere below: the answer is in the exception.
+           ::refusal/refused (fn [e _] (refusal/response e))
            ::exception/default (fn [^Exception e request]
                                  (println "ERROR" (:request-method request) (:uri request)
                                           (.getName (class e)) (ex-message e))
@@ -350,4 +401,10 @@
 
 (defn handler
   [system]
-  (wrap-cors (wrap-base-path (handler* system) (:base-path system "")) (:cors-origins system)))
+  (let [signed-in? (fn [request]
+                     (let [token (auth/bearer-token request)]
+                       (or (auth/session-account system token) (keys/key-access system token))))]
+    (-> (handler* system)
+        (bodies/wrap-limits signed-in?)
+        (wrap-base-path (:base-path system ""))
+        (wrap-cors (:cors-origins system)))))
