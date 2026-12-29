@@ -250,7 +250,8 @@ and reports the duration and 800 waveform peaks. Embedder and detector are untou
 
 ## Status 2026-12-29 (embed memory)
 
-`wmark embed` held up to five whole-track copies besides the track itself. Peak memory, 15 minutes,
+`wmark embed` held several whole-track buffers besides the track itself (marked analysis copy,
+its fine-hop power rows, interleaved i32 samples and their copy, the encoded FLAC stream). Peak memory, 15 minutes,
 two cores (`taskset -c 0,1`, Intel Core i5-14600, Linux 7.3, rustc 1.100.1), output FLAC:
 
 | Input | Before | After | Wall time |
@@ -270,8 +271,8 @@ three files above and three short edge cases (0.3 s; 10 s mono 48 kHz; 7 s 22.05
   only the samples its frames reach. Bit-identical (`dsp::resynth_range`, `dsp::power_rows_of`, tests).
 - **Apply in place** per chunk, **no source-rate mono mix** before resampling, mono 44.1 kHz tracks
   analysed without a copy, resampler output trimmed in place.
-- What is left: the track and the analysis copy during planning (≈ 3 bytes per sample and channel
-  more than the track). Planning straight from the track (44.1 kHz only) would save the copy.
+- What is left: the track plus the 44.1 kHz mono analysis copy during planning (half the track for
+  stereo). Planning straight from the track (44.1 kHz only) would save the copy.
 - **Open: flacenc 0.5.1 codes 24-bit mono badly.** A 15-minute mono MP3 (written at 24 bit) gives a
   6.4 GB FLAC (WAV: 119 MB): single 4096-sample frames of hundreds of MB, where verbatim would be
   12 kB. Each such frame is held 2–3 times while it is written, hence the mono peak. 24-bit stereo is
