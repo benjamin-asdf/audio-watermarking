@@ -329,3 +329,16 @@ the whole file is not decoded again.
 Same `fingerprint`, `duration`, `verified`, `strength`, `pilot_z` as before on the corpus, three
 15-minute files and three short edge cases (16 files). Embed, 15 minutes, `taskset -c 0,1`: stereo
 MP3 6.8 → 4.2 s, mono MP3 5.0 → 2.7 s (peak 333 → 224 MB), 48 kHz stereo FLAC 7.3 → 5.0 s.
+
+## Status 2026-12-29 (grid pass)
+
+The grid pass (combined tempo and pitch changes) runs on every file without a sure first-pass hit,
+so on every unmarked file, and was the slowest part of reading one. It now searches every 2nd time
+scale (steps of 0.01, its fine search ±0.006 instead of ±0.003) and only the first chunk
+(`GRID_TS_EVERY` 2, `GRID_CHUNKS` 1). Each of the four combinations of the two changes kept the 137
+of 140 combined cases on the stress clips, with no case lost.
+
+- Detect, 3-minute unmarked MP3, `taskset -c 0,1`: 6.4 → 3.5 s.
+- Full stress benchmark (`results/earmark_rust_stress_grid_fast.csv`): the same 1569 of 1580 hits as
+  `earmark_rust_stress_speed.csv`, the same rank for every hit; summed detect time 790 → 744 s (most
+  cases have a sure first pass and never reach the grid).

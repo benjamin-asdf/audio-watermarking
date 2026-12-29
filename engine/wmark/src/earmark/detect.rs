@@ -39,7 +39,7 @@ const WIDE_KEEP: usize = 2;
 const MARGIN: usize = 9 * FPT;
 
 /// Combined tempo and pitch changes off the three lines: a second coarse pass over the grid of
-/// every 2nd frequency scale × every time scale within ±RANGE (41 × 81 pairs, about 9× the first
+/// every 2nd frequency scale × every 2nd time scale within ±RANGE (41 × 41 pairs, about 4× the first
 /// pass). It only runs when the first pass finds no sync hypothesis at GRID_SKIP_Z or above in any
 /// chunk, and then on the first GRID_CHUNKS chunks only: unmodified files and files on the lines
 /// cost what they did before, unmarked files and combined changes pay for the grid.
@@ -49,7 +49,11 @@ const GRID_SKIP_Z: f32 = 6.5;
 pub const SURE_Z: f32 = GRID_SKIP_Z;
 /// Sync hypotheses kept from the grid pass.
 const GRID_KEEP: usize = 2;
-const GRID_CHUNKS: usize = 2;
+const GRID_CHUNKS: usize = 1;
+/// The grid pass searches every 2nd time scale (steps of 0.01) and refines over ±0.006. With
+/// GRID_CHUNKS 1 a third of the former cost (3-minute unmarked MP3 on two cores: 6.4 → 3.5 s), the
+/// same 137 of 140 combined cases in the stress benchmark.
+const GRID_TS_EVERY: usize = 2;
 
 fn core(v: f64) -> bool {
     (v - 1.0).abs() <= CORE + 1e-9
@@ -69,7 +73,7 @@ fn on_first_pass(fs: f64, ts: f64) -> bool {
 fn grid_pairs(sc: &[f64]) -> Vec<(usize, f64)> {
     let mut pairs = Vec::new();
     for (si, &fs) in sc.iter().enumerate().step_by(GRID_FS_EVERY) {
-        pairs.extend(sc.iter().filter(|&&ts| !on_first_pass(fs, ts)).map(|&ts| (si, ts)));
+        pairs.extend(sc.iter().enumerate().filter(|(i, &ts)| i % GRID_TS_EVERY == 0 && !on_first_pass(fs, ts)).map(|(_, &ts)| (si, ts)));
     }
     pairs
 }
@@ -332,11 +336,14 @@ fn sync_chunk(corr: &Correlator, coarse_corr: &Correlator, w_by_fs: &[Vec<f32>],
                 .sum()
         })
     };
+    // Fine steps on each side of a coarse time scale: half the coarse step (±0.003), on the grid
+    // pass's coarser time step accordingly wider.
+    let half = if grid { 6 * GRID_TS_EVERY } else { 6 };
     let fine = |kept: &[(usize, f64)]| -> Vec<Hyp> {
         dsp::par_map(kept, |&(si, ts0)| {
             let mut best: Option<Hyp> = None;
-            for k in 0..13 {
-                let ts = ts0 - 0.003 + k as f64 * FINE_STEP;
+            for k in 0..=2 * half {
+                let ts = ts0 - half as f64 * FINE_STEP + k as f64 * FINE_STEP;
                 let g = fold(&w_by_fs[si], base, start..stop, n_f, ts, P);
                 let (z, o) = corr.pilot_z(&g, n_f);
                 if best.as_ref().is_none_or(|b| z > b.z) {
