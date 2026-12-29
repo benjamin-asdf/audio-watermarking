@@ -217,30 +217,85 @@ pub fn write(path: &Path, channels: &[Vec<f32>], sample_rate: u32, bits: u32) ->
             }
             w.finalize()?;
         }
-        "flac" => {
-            use flacenc::component::BitRepr;
-            use flacenc::error::Verify;
-            let samples: Vec<i32> = interleaved().collect();
-            let config = flacenc::config::Encoder::default().into_verified().map_err(|e| anyhow!("flac config: {e:?}"))?;
-            let source = flacenc::source::MemSource::from_samples(&samples, channels.len(), bits as usize, sample_rate as usize);
-            drop(samples);
-            let stream = flacenc::encode_with_fixed_block_size(&config, source, config.block_size)
-                .map_err(|e| anyhow!("flac encode: {e:?}"))?;
-            let mut sink = flacenc::bitsink::ByteSink::new();
-            stream.write(&mut sink).map_err(|e| anyhow!("flac write: {e:?}"))?;
-            drop(stream);
-            let mut bytes = sink.into_inner();
-            // flacenc puts the (shorter) last frame's size into STREAMINFO's minimum block size.
-            // In a fixed-blocksize stream the last block does not count; with the wrong minimum,
-            // decoders (symphonia, `flac -t`) miscount sample numbers. Set min = max.
-            if bytes.len() > 12 && &bytes[..4] == b"fLaC" {
-                let (min, max) = bytes.split_at_mut(10);
-                min[8..10].copy_from_slice(&max[..2]);
-            }
-            std::fs::write(path, bytes)?;
-        }
+        "flac" => write_flac(path, channels, sample_rate, bits)?,
         _ => bail!("output must be .wav or .flac (lossless), got {}", path.display()),
     }
+    Ok(())
+}
+
+/// FLAC, encoded and written a batch of frames at a time: the same bytes as flacenc's
+/// `encode_with_fixed_block_size` and `Stream::write`, without holding the stream (every encoded
+/// frame stayed in memory until the end: ~1.2 GB for 15 minutes of stereo).
+fn write_flac(path: &Path, channels: &[Vec<f32>], sample_rate: u32, bits: u32) -> Result<()> {
+    use flacenc::bitsink::ByteSink;
+    use flacenc::component::{BitRepr, Stream, StreamInfo};
+    use flacenc::error::Verify;
+    use flacenc::source::{Context, Fill, FrameBuf};
+    use std::io::{Seek, Write};
+    let err = |what: &str, e: &dyn std::fmt::Debug| anyhow!("flac {what}: {e:?}");
+    let config = flacenc::config::Encoder::default().into_verified().map_err(|e| err("config", &e))?;
+    let (block_size, n) = (config.block_size, channels[0].len());
+    let mut info = StreamInfo::new(sample_rate as usize, channels.len(), bits as usize).map_err(|e| err("stream info", &e))?;
+    info.set_block_sizes(block_size, block_size).map_err(|e| err("stream info", &e))?;
+    let header = |info: &StreamInfo| -> Result<Vec<u8>> {
+        let mut sink = ByteSink::new();
+        Stream::with_stream_info(info.clone()).write(&mut sink).map_err(|e| err("write", &e))?;
+        Ok(sink.into_inner())
+    };
+    let mut out = std::io::BufWriter::new(std::fs::File::create(path)?);
+    // Placeholder: STREAMINFO (frame sizes, MD5) is known only at the end.
+    out.write_all(&vec![0; header(&info)?.len()])?;
+    let mut context = Context::new(bits as usize, channels.len());
+    // Two frames per core and batch: frames are small, except where flacenc picks a pathological
+    // coding (see below), and a batch is held until it is written.
+    let batch = 2 * std::thread::available_parallelism().map_or(1, |n| n.get());
+    let mut bufs: Vec<FrameBuf> = (0..batch).map(|_| FrameBuf::with_size(channels.len(), block_size)).collect::<Result<_, _>>().map_err(|e| err("buffer", &e))?;
+    let mut interleaved = Vec::with_capacity(block_size * channels.len());
+    // Frame sizes in bytes, as StreamInfo::update_frame_info keeps them.
+    let (mut min_frame, mut max_frame) = (u32::MAX, 0u32);
+    let (mut pos, mut first) = (0, 0);
+    while pos < n {
+        let mut numbers = Vec::with_capacity(batch);
+        for buf in bufs.iter_mut() {
+            if pos == n {
+                break;
+            }
+            let end = (pos + block_size).min(n);
+            interleaved.clear();
+            interleaved.extend((pos..end).flat_map(|i| channels.iter().map(move |c| quantise(c[i], bits))));
+            buf.fill_interleaved(&interleaved).map_err(|e| err("read", &e))?;
+            context.fill_interleaved(&interleaved).map_err(|e| err("read", &e))?;
+            numbers.push(first + numbers.len());
+            pos = end;
+        }
+        let bufs = &bufs;
+        // Each frame as bytes, in a sink of its exact size. flacenc 0.5.1 codes some 24-bit frames
+        // far beyond their verbatim size (up to ~700 MB for 4096 mono samples, 6.4 GB for 15 minutes
+        // of a mono MP3), so each copy counts. The frames are encoded against the STREAMINFO before
+        // the first frame, like flacenc does.
+        let frames = crate::earmark::dsp::par_map(&numbers, |&number| {
+            let frame = flacenc::encode_fixed_size_frame(&config, &bufs[number - first], number, &info).map_err(|e| format!("encode: {e:?}"))?;
+            let mut sink = ByteSink::with_capacity(frame.count_bits());
+            frame.write(&mut sink).map_err(|e| format!("write: {e:?}"))?;
+            Ok::<_, String>(sink.into_inner())
+        });
+        for bytes in frames {
+            let bytes = bytes.map_err(|e| anyhow!("flac {e}"))?;
+            min_frame = min_frame.min(bytes.len() as u32);
+            max_frame = max_frame.max(bytes.len() as u32);
+            out.write_all(&bytes)?;
+        }
+        first += numbers.len();
+    }
+    info.set_frame_sizes(min_frame as usize, max_frame as usize).map_err(|e| err("stream info", &e))?;
+    info.set_md5_digest(&context.md5_digest());
+    info.set_total_samples(n);
+    // flacenc puts the (shorter) last frame's size into STREAMINFO's minimum block size; in a
+    // fixed-blocksize stream the last block does not count; with the wrong minimum, decoders
+    // (symphonia, `flac -t`) miscount sample numbers. min = max = block_size here.
+    out.rewind()?;
+    out.write_all(&header(&info)?)?;
+    out.flush()?;
     Ok(())
 }
 
