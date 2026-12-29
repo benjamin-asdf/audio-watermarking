@@ -21,7 +21,7 @@ msgstr ""
 
 #. Plugin URI of the plugin
 #: earmark-store.php:4
-msgid "https://benjamin-schwerdtner.de/earmark/"
+msgid "https://earmark.benjamin-schwerdtner.de/"
 msgstr ""
 
 #. Description of the plugin

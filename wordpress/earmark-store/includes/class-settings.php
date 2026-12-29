@@ -99,7 +99,7 @@ class Settings {
 	 * Base URL of the earmark service, without trailing slash.
 	 */
 	public static function api_url() {
-		$url = defined( 'EARMARK_STORE_API_URL' ) ? EARMARK_STORE_API_URL : 'https://benjamin-schwerdtner.de/earmark';
+		$url = defined( 'EARMARK_STORE_API_URL' ) ? EARMARK_STORE_API_URL : 'https://earmark.benjamin-schwerdtner.de';
 		return untrailingslashit( $url );
 	}
 }

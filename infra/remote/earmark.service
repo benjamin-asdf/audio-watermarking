@@ -11,8 +11,8 @@ Group=earmark
 Environment=HOME=/opt/earmark/home
 Environment=PATH=/opt/earmark/venv/bin:/opt/earmark/bin:/usr/local/bin:/usr/bin:/bin
 Environment=WM_PORT=8097
-Environment=WM_BASE_PATH=/earmark
-Environment=WM_PUBLIC_URL=https://benjamin-schwerdtner.de/earmark
+Environment=WM_BASE_PATH=
+Environment=WM_PUBLIC_URL=https://earmark.benjamin-schwerdtner.de
 Environment=WM_ENGINE=earmark
 ## Plan limits (Readme.md, "Plans"): off unless this is "true".
 Environment=WM_ENFORCE_PLANS=false

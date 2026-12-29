@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name:          Earmark Store
- * Plugin URI:           https://benjamin-schwerdtner.de/earmark/
+ * Plugin URI:           https://earmark.benjamin-schwerdtner.de/
  * Description:          Sell your music with a licence. Upload a track, choose licences and prices; every file is marked with an inaudible earmark ID.
  * Version:              0.2.0
  * Requires at least:    6.5

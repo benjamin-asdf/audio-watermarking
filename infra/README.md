@@ -1,17 +1,22 @@
 # Infra
 
-Earmark runs like summerfest: a Clojure process under systemd on the Hetzner box, behind the
-linode nginx that terminates TLS for benjamin-schwerdtner.de.
+Earmark runs like summerfest: a Clojure process under systemd on the Hetzner box. Since 2026-12-29 it
+is reached directly at https://earmark.benjamin-schwerdtner.de (DNS at Hetzner, Let's Encrypt on the
+box). The old address https://benjamin-schwerdtner.de/earmark still goes through the linode.
 
 ```
-browser / desktop app
-  │ https://benjamin-schwerdtner.de/earmark/…
-  ▼
-linode (nginx, TLS)                     config: ~/repos/faster-than-light-memes/build/nginx/nginx.conf
-  │ https, pinned self-signed cert       (location ^~ /earmark, deployed with `build/deploy.sh nginx`)
-  ▼
-Hetzner 49.12.218.29 (project "partymaker", cx23, fsn1, Ubuntu 24.04; ufw: 443 only from linode)
-  nginx :443 ─ /etc/nginx/snippets/earmark-origin.conf (included in sites-enabled/summerfest)
+browser / desktop app / plugin                   old clients (desktop 0.1.0–0.1.2, early plugin installs)
+  │ https://earmark.benjamin-schwerdtner.de/…      │ https://benjamin-schwerdtner.de/earmark/…
+  │                                                ▼
+  │                                   linode (nginx, TLS)   config: ~/repos/faster-than-light-memes/build/nginx/nginx.conf
+  │                                                │ https, pinned self-signed cert (location ^~ /earmark)
+  ▼                                                ▼
+Hetzner 49.12.218.29 / 2a01:4f8:c015:26d8::1 (project "partymaker", cx23, fsn1, Ubuntu 24.04; ufw: 80, 443)
+  nginx ─ sites-enabled/earmark       :443 earmark.benjamin-schwerdtner.de (Let's Encrypt, certbot.timer)
+        ─ sites-enabled/earmark-http  :80  ACME challenges, otherwise → https
+        ─ sites-enabled/summerfest    :443 catch-all, linode only (snippets/linode-only.conf); includes
+                                       snippets/earmark-origin.conf: /earmark/api/ passed through without
+                                       the prefix, other /earmark pages → 301 to the subdomain
   │ http
   ▼
   earmark.service  127.0.0.1:8097, user earmark, -Xmx512m
@@ -19,8 +24,8 @@ Hetzner 49.12.218.29 (project "partymaker", cx23, fsn1, Ubuntu 24.04; ufw: 443 o
     └─ subprocesses: /opt/earmark/bin/wmark (self-contained: own engine, decoding, fingerprint); ots (venv)
 ```
 
-The app is mounted at `/earmark` (`WM_BASE_PATH`): the server strips the prefix and writes it into
-the page's `<base href>`, so UI assets, API calls and client routes resolve under it.
+The app runs at the root path (`WM_BASE_PATH` empty). It can still be mounted under a prefix: the
+server then strips it and writes it into the page's `<base href>`.
 
 ## Files
 
@@ -33,7 +38,9 @@ the page's `<base href>`, so UI assets, API calls and client routes resolve unde
 | `smoke.sh` → `remote/smoke.py` | End-to-end test on the live service |
 | `logs.sh` | Tail `/opt/earmark/log/app.log` |
 | `remote/earmark.service` | systemd unit (all non-secret config as `Environment=`) |
-| `remote/origin-earmark.conf` | Hetzner nginx location |
+| `remote/earmark-site.conf`, `remote/earmark-site-http.conf` | Hetzner nginx sites for the subdomain (443, 80) |
+| `remote/origin-earmark.conf` | Hetzner nginx location for the old `/earmark` address |
+| `subdomain-setup.sh` | One-time, idempotent: certbot, ufw, linode-only catch-all, certificate, sites |
 | `backup-setup.sh` | One-time, idempotent setup of the nightly backup (see Backup) |
 | `backup-status.sh` | Last run, next run, newest files on the backup host |
 | `remote/backup.sh`, `remote/earmark-backup.{service,timer}` | The nightly job on the app server |
@@ -65,7 +72,7 @@ infra/smoke.sh               # login → register → embed → finalize → 15 
 infra/logs.sh
 ```
 
-Desktop app pointed at production: `EARMARK_API=https://benjamin-schwerdtner.de/earmark ui/build-desktop.sh`.
+Desktop app pointed at production: `EARMARK_API=https://earmark.benjamin-schwerdtner.de ui/build-desktop.sh`.
 
 ## What bootstrap does
 
@@ -178,7 +185,6 @@ install -o earmark -g earmark -m 600 payload-secret /opt/earmark/data/payload-se
   0.7 GB. Only one engine process runs at a time; the unit's `MemoryMax` ends it before the box runs out.
 - **Tagging service.** Needs about 0.8 GB more, which this box does not have to spare. `deploy.sh` does not
   install it (`remote/earmark-tagger.service`); without `WM_TAGGER_URL` tag suggestions answer "not set up".
-- **Upload limit on the linode.** Its nginx (blog repo) still allows 150 MB for `/earmark` and collects
-  the whole body before passing it on. It needs `client_max_body_size 300m; proxy_request_buffering off;`
-  like `remote/origin-earmark.conf`, which `bootstrap.sh` installs (`deploy.sh` does not).
+- **Upload limit on the linode.** Only the old `/earmark` address goes through it; its nginx allows 150 MB
+  there. The subdomain allows 300 MB.
 - A Hetzner Cloud project of its own once it has users ("partymaker" for now).

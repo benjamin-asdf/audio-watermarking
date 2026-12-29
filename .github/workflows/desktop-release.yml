@@ -54,7 +54,7 @@ jobs:
       - name: Build UI
         shell: bash
         env:
-          EARMARK_API: https://benjamin-schwerdtner.de/earmark
+          EARMARK_API: https://earmark.benjamin-schwerdtner.de
         run: |
           cd ui && npm ci && npx shadow-cljs release desktop
           mkdir -p ../desktop/dist

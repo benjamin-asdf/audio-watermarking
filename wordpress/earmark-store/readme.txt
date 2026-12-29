@@ -42,7 +42,7 @@ The ready-made licences are drafts and have not been checked by a lawyer. This i
 
 = External service =
 
-The plugin needs an account at [earmark](https://benjamin-schwerdtner.de/earmark/) and sends data to it over HTTPS:
+The plugin needs an account at [earmark](https://earmark.benjamin-schwerdtner.de/) and sends data to it over HTTPS:
 
 * when you add a track: the original audio file, artist, title, the address of the product page, licence, and ISRC and contact if you entered them. Artist, title, link, licence, ISRC and contact become a public record. The audio is deleted there as soon as it has been marked; results are deleted once your shop has fetched them, after 24 hours at the latest.
 * when you change these details: the new details.

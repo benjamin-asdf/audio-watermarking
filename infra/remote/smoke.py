@@ -5,7 +5,7 @@ session stay in this process; only statuses and the work id are printed."""
 import json, re, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
 
-BASE = "http://127.0.0.1:8097/earmark"
+BASE = "http://127.0.0.1:8097"
 LOG = Path("/opt/earmark/log/app.log")
 WMARK = "/opt/earmark/bin/wmark"
 EMAIL = "smoke-test@earmark.invalid"

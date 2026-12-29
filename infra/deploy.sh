@@ -31,14 +31,21 @@ if ! remote "cat '$unit'" | cmp -s - "$INFRA_DIR/remote/earmark.service"; then
   remote "chmod 644 '$unit' && systemctl daemon-reload"
 fi
 
-## The same for the nginx location; a config that nginx rejects is taken back.
-snippet=/etc/nginx/snippets/earmark-origin.conf
-if ! remote "cat '$snippet'" | cmp -s - "$INFRA_DIR/remote/origin-earmark.conf"; then
-  echo "==> nginx location changed, reinstalling"
-  rsync -a -e 'ssh -o BatchMode=yes' "$INFRA_DIR/remote/origin-earmark.conf" "$REMOTE_HOST:$snippet.new"
-  remote "cp '$snippet' '$snippet.old' && install -m 644 '$snippet.new' '$snippet' && rm '$snippet.new' &&
-    { nginx -t 2>/dev/null && systemctl reload nginx || { cp '$snippet.old' '$snippet'; echo 'nginx rejected it, old one restored'; exit 1; }; }"
-fi
+## The same for the nginx files; a config that nginx rejects is taken back. The subdomain sites are
+## first installed by infra/subdomain-setup.sh (it needs the certificate); deploy only keeps them current.
+install_nginx() { ## local file, remote path
+  local src="$INFRA_DIR/remote/$1" dst="$2"
+  remote "test -e '$dst'" || { echo "==> $dst missing, run infra/subdomain-setup.sh"; exit 1; }
+  if ! remote "cat '$dst'" | cmp -s - "$src"; then
+    echo "==> nginx: $dst changed, reinstalling"
+    rsync -a -e 'ssh -o BatchMode=yes' "$src" "$REMOTE_HOST:$dst.new"
+    remote "cp '$dst' '/root/$(basename "$dst").old' && install -m 644 '$dst.new' '$dst' && rm '$dst.new' &&
+      { nginx -t 2>/dev/null && systemctl reload nginx || { cp '/root/$(basename "$dst").old' '$dst'; echo 'nginx rejected it, old one restored'; exit 1; }; }"
+  fi
+}
+install_nginx earmark-site-http.conf /etc/nginx/sites-enabled/earmark-http
+install_nginx earmark-site.conf /etc/nginx/sites-enabled/earmark
+install_nginx origin-earmark.conf /etc/nginx/snippets/earmark-origin.conf
 ## New dependencies are fetched while the old version still runs.
 echo "==> Dependencies"
 remote "cd '$REMOTE_ROOT/code' && runuser -u earmark -- env HOME='$REMOTE_ROOT/home' timeout 300 clojure -P -M:prod >/dev/null"
