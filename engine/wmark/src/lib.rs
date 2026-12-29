@@ -4,6 +4,9 @@
 //! writes and fingerprints. The detector returns a ranked candidate list; telling a real payload
 //! from noise is the server's job: real payloads carry an HMAC tag (see server `wm.payload`).
 
+// flacenc writes FLAC only without the libflac feature (the desktop build).
+#[cfg(feature = "libflac")]
+use flacenc as _;
 pub mod audio;
 pub mod earmark;
 pub mod pcm;

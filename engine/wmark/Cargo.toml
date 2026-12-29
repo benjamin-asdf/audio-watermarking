@@ -6,9 +6,12 @@ license = "AGPL-3.0-or-later"
 description = "Embed/detect Earmark watermarks: own engine, pure Rust audio I/O, JSON on stdout"
 
 [features]
-default = ["preview"]
+default = ["preview", "libflac"]
 ## MP3 previews (LAME, compiled from the C sources in the crate; needs a C compiler).
 preview = ["dep:mp3lame-encoder"]
+## FLAC output with the reference encoder (libFLAC 1.5, built from the C sources; needs cmake and a C
+## compiler). Without it flacenc writes FLAC: slower, larger, and with a verbatim fallback.
+libflac = ["dep:libflac-sys"]
 
 [dependencies]
 anyhow = "1"
@@ -22,3 +25,4 @@ rubato = "0.16"
 flacenc = "0.5"
 rusty-chromaprint = "0.3"
 mp3lame-encoder = { version = "0.3", optional = true }
+libflac-sys = { version = "0.3", default-features = false, features = ["build-flac"], optional = true }

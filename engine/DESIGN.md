@@ -277,3 +277,25 @@ three files above and three short edge cases (0.3 s; 10 s mono 48 kHz; 7 s 22.05
   6.4 GB FLAC (WAV: 119 MB): single 4096-sample frames of hundreds of MB, where verbatim would be
   12 kB. Each such frame is held 2–3 times while it is written, hence the mono peak. 24-bit stereo is
   hit less (304 MB FLAC against 238 MB as WAV). Not fixed here, since it changes the output.
+
+## Status 2026-12-29 (FLAC with libFLAC)
+
+FLAC output took 43 % of an embed (4.8 of 11.3 s, 15 minutes stereo, two cores) and flacenc 0.5.1
+mis-codes 24-bit frames that are coded independently (mono, or stereo without a side channel). Its bit
+estimate apparently goes wrong, so LPC wins over verbatim by a wide margin while the frame is huge (cause not
+confirmed). The feature `libflac` (default) writes FLAC with the reference
+encoder (libFLAC 1.5.0 from libflac-sys, built with cmake, level 5, one thread per core). Without it
+(the desktop build, `default-features = false`) flacenc stays, and a frame coded larger than its raw
+samples is coded again verbatim. Embed, 15 minutes, `taskset -c 0,1`, same machine as above:
+
+| Input | Before (flacenc) | libFLAC | Output size |
+|:--|:--|:--|:--|
+| 44.1 kHz stereo MP3, 320 kbit/s | 11.5 s, 1547 MB | 7.4 s, 525 MB | 290 → 163 MB |
+| 44.1 kHz mono MP3 | 20.4 s, 14285 MB | 5.7 s, 333 MB | 6884 → 83 MB |
+| 48 kHz stereo FLAC, 16 bit | 11.8 s, 1462 MB | 7.9 s, 554 MB | 95 → 96 MB |
+
+flacenc with the verbatim fallback: 11.3 s / 188 MB, 10.6 s / 95 MB (peak still 2.6 GB: the bad frame
+is built before it is replaced), 12.0 s / 95 MB. Decoded samples and the report are identical
+between the two writers on the corpus, these three files and three short edge cases (16 files); every
+libFLAC file passes `flac -t`. Output bytes differ from before (no users yet, so no compatibility
+constraint). The server binary is built in `infra/wmark-build.Dockerfile` (bookworm plus cmake).

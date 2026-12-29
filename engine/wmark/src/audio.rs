@@ -239,9 +239,64 @@ pub fn write(path: &Path, channels: &[Vec<f32>], sample_rate: u32, bits: u32) ->
     Ok(())
 }
 
+/// FLAC with the reference encoder (libFLAC 1.5, level 5, one thread per core). Against flacenc
+/// on 15 minutes of a marked MP3 (24-bit), 2 cores: 1.4 s instead of 4.9 s, 163 MB instead of 290 MB;
+/// a mono track 83 MB instead of 6.4 GB.
+#[cfg(feature = "libflac")]
+fn write_flac(path: &Path, channels: &[Vec<f32>], sample_rate: u32, bits: u32) -> Result<()> {
+    use libflac_sys as f;
+    struct Encoder(*mut f::FLAC__StreamEncoder);
+    impl Drop for Encoder {
+        fn drop(&mut self) {
+            unsafe { f::FLAC__stream_encoder_delete(self.0) }
+        }
+    }
+    let n = channels[0].len();
+    let enc = Encoder(unsafe { f::FLAC__stream_encoder_new() });
+    if enc.0.is_null() {
+        bail!("flac: no encoder");
+    }
+    let name = std::ffi::CString::new(path.to_str().ok_or_else(|| anyhow!("flac: path is not UTF-8"))?)?;
+    let threads = std::thread::available_parallelism().map_or(1, |t| t.get()).min(64) as u32;
+    let state = |e: &Encoder| unsafe { f::FLAC__stream_encoder_get_state(e.0) };
+    unsafe {
+        let set = f::FLAC__stream_encoder_set_channels(enc.0, channels.len() as u32) != 0
+            && f::FLAC__stream_encoder_set_bits_per_sample(enc.0, bits) != 0
+            && f::FLAC__stream_encoder_set_sample_rate(enc.0, sample_rate) != 0
+            && f::FLAC__stream_encoder_set_compression_level(enc.0, 5) != 0
+            && f::FLAC__stream_encoder_set_total_samples_estimate(enc.0, n as u64) != 0;
+        if !set {
+            bail!("flac: settings refused");
+        }
+        // Without thread support in the build it stays at one thread, which is fine.
+        f::FLAC__stream_encoder_set_num_threads(enc.0, threads);
+        let init = f::FLAC__stream_encoder_init_file(enc.0, name.as_ptr(), None, std::ptr::null_mut());
+        if init != f::FLAC__STREAM_ENCODER_INIT_STATUS_OK {
+            bail!("flac: init status {init}");
+        }
+    }
+    let block = 16384;
+    let mut buf: Vec<i32> = Vec::with_capacity(block * channels.len());
+    let mut pos = 0;
+    while pos < n {
+        let end = (pos + block).min(n);
+        buf.clear();
+        buf.extend((pos..end).flat_map(|i| channels.iter().map(move |c| quantise(c[i], bits))));
+        if unsafe { f::FLAC__stream_encoder_process_interleaved(enc.0, buf.as_ptr(), (end - pos) as u32) } == 0 {
+            bail!("flac: encoder state {}", state(&enc));
+        }
+        pos = end;
+    }
+    if unsafe { f::FLAC__stream_encoder_finish(enc.0) } == 0 {
+        bail!("flac: finish, encoder state {}", state(&enc));
+    }
+    Ok(())
+}
+
 /// FLAC, encoded and written a batch of frames at a time: the same bytes as flacenc's
 /// `encode_with_fixed_block_size` and `Stream::write`, without holding the stream (every encoded
 /// frame stayed in memory until the end: ~1.2 GB for 15 minutes of stereo).
+#[cfg(not(feature = "libflac"))]
 fn write_flac(path: &Path, channels: &[Vec<f32>], sample_rate: u32, bits: u32) -> Result<()> {
     use flacenc::bitsink::ByteSink;
     use flacenc::component::{BitRepr, Stream, StreamInfo};
@@ -250,6 +305,12 @@ fn write_flac(path: &Path, channels: &[Vec<f32>], sample_rate: u32, bits: u32) -
     use std::io::{Seek, Write};
     let err = |what: &str, e: &dyn std::fmt::Debug| anyhow!("flac {what}: {e:?}");
     let config = flacenc::config::Encoder::default().into_verified().map_err(|e| err("config", &e))?;
+    // Verbatim only (constant blocks still allowed): the fallback for frames flacenc codes larger
+    // than the raw samples.
+    let mut raw = flacenc::config::Encoder::default();
+    raw.subframe_coding.use_fixed = false;
+    raw.subframe_coding.use_lpc = false;
+    let raw = raw.into_verified().map_err(|e| err("config", &e))?;
     let (block_size, n) = (config.block_size, channels[0].len());
     let mut info = StreamInfo::new(sample_rate as usize, channels.len(), bits as usize).map_err(|e| err("stream info", &e))?;
     info.set_block_sizes(block_size, block_size).map_err(|e| err("stream info", &e))?;
@@ -290,10 +351,16 @@ fn write_flac(path: &Path, channels: &[Vec<f32>], sample_rate: u32, bits: u32) -
         // of a mono MP3), so each copy counts. The frames are encoded against the STREAMINFO before
         // the first frame, like flacenc does.
         let frames = crate::earmark::dsp::par_map(&numbers, |&number| {
-            let frame = flacenc::encode_fixed_size_frame(&config, &bufs[number - first], number, &info).map_err(|e| format!("encode: {e:?}"))?;
-            let mut sink = ByteSink::with_capacity(frame.count_bits());
-            frame.write(&mut sink).map_err(|e| format!("write: {e:?}"))?;
-            Ok::<_, String>(sink.into_inner())
+            let encode = |config| -> Result<Vec<u8>, String> {
+                let frame = flacenc::encode_fixed_size_frame(config, &bufs[number - first], number, &info).map_err(|e| format!("encode: {e:?}"))?;
+                let mut sink = ByteSink::with_capacity(frame.count_bits());
+                frame.write(&mut sink).map_err(|e| format!("write: {e:?}"))?;
+                Ok(sink.into_inner())
+            };
+            let bytes = encode(&config)?;
+            // Raw samples plus generous room for frame and subframe headers.
+            let verbatim = block_size * channels.len() * bits as usize / 8 + 64;
+            if bytes.len() > verbatim { encode(&raw) } else { Ok(bytes) }
         });
         for bytes in frames {
             let bytes = bytes.map_err(|e| anyhow!("flac {e}"))?;
@@ -339,6 +406,33 @@ pub fn fingerprint(a: &Audio) -> Result<Vec<i64>> {
 
 #[cfg(test)]
 mod tests {
+    /// 24-bit mono, the case flacenc 0.5.1 coded at up to 700 MB per frame: the file stays within the
+    /// raw size, and decodes back to the quantised samples.
+    #[test]
+    fn flac_24bit_mono_stays_small_and_lossless() {
+        let n = 10 * 44_100;
+        // Music-like: a few tones plus low noise (LCG, deterministic).
+        let mut seed = 12345u32;
+        let x: Vec<f32> = (0..n)
+            .map(|i| {
+                seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                let t = i as f32 / 44_100.0;
+                0.3 * (t * 220.0 * std::f32::consts::TAU).sin() + 0.2 * (t * 331.0 * std::f32::consts::TAU).sin() + 0.01 * (seed as f32 / u32::MAX as f32 - 0.5)
+            })
+            .collect();
+        let dir = std::env::temp_dir().join(format!("wmark-flac-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("mono24.flac");
+        super::write(&path, &[x.clone()], 44_100, 24).unwrap();
+        let size = std::fs::metadata(&path).unwrap().len() as usize;
+        assert!(size <= n * 3 + 4096, "{size} bytes for {n} 24-bit samples");
+        let back = super::decode(&path).unwrap();
+        assert_eq!(back.channels.len(), 1);
+        let q = |v: f32| super::quantise(v, 24);
+        assert!(back.channels[0].iter().zip(&x).all(|(a, b)| super::quantise(*a, 24) == q(*b)));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     /// Lengths around chunk multiples and the long 48 kHz case that used to fail.
     #[test]
     fn resample_handles_any_length() {
