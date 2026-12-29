@@ -10,7 +10,8 @@ EARMARK_HOST=earmark.benjamin-schwerdtner.de
 LINODE_IP=170.187.190.198
 
 echo "==> DNS"
-remote "getent ahostsv4 $EARMARK_HOST | grep -q '^49.12.218.29 '" || { echo "$EARMARK_HOST does not resolve to the box yet"; exit 1; }
+## Public resolver: the box's own one may still cache the answer from before the record existed.
+remote "dig +short A $EARMARK_HOST @1.1.1.1 | grep -qx '49.12.218.29'" || { echo "$EARMARK_HOST does not resolve to the box yet"; exit 1; }
 
 echo "==> certbot"
 remote "command -v certbot >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -q certbot >/dev/null"
