@@ -247,3 +247,32 @@ and reports the duration and 800 waveform peaks. Embedder and detector are untou
   decode). Opus in WebM is not: symphonia has no Opus decoder, and `wmark` says so. The mark itself
   survives Opus at 48–160 kbit/s (4 tracks, decoded by ffmpeg first). A real YouTube upload is
   still untested.
+
+## Status 2026-12-29 (embed memory)
+
+`wmark embed` held up to five whole-track copies besides the track itself. Peak memory, 15 minutes,
+two cores (`taskset -c 0,1`, Intel Core i5-14600, Linux 7.3, rustc 1.100.1), output FLAC:
+
+| Input | Before | After | Wall time |
+|:--|:--|:--|:--|
+| 44.1 kHz stereo MP3, 320 kbit/s | 1546 MB | 527 MB | 11.3 → 11.5 s |
+| 48 kHz stereo FLAC, 16 bit | 1462 MB | 552 MB | 11.7 → 11.7 s |
+| 44.1 kHz mono MP3 | 12698 MB | 2683 MB | 18.3 → 17.5 s |
+
+Output bytes and the report (`verified`, `strength`, `pilot_z`) are unchanged on the corpus, the
+three files above and three short edge cases (0.3 s; 10 s mono 48 kHz; 7 s 22.05 kHz 24 bit).
+
+- **FLAC frame by frame** (`audio::write_flac`): flacenc's `encode_with_fixed_block_size` keeps every
+  encoded frame until the end. Now frames are encoded in batches (two per core) and written right
+  away; STREAMINFO (frame sizes, MD5) is patched at the end. Same bytes as before.
+- **Pilot per chunk** (`detect::pilot_strength_of`, `embed::apply_range`): `plan_adaptive` no longer
+  builds the whole marked analysis signal and its power rows at the fine hop; each chunk resynthesises
+  only the samples its frames reach. Bit-identical (`dsp::resynth_range`, `dsp::power_rows_of`, tests).
+- **Apply in place** per chunk, **no source-rate mono mix** before resampling, mono 44.1 kHz tracks
+  analysed without a copy, resampler output trimmed in place.
+- What is left: the track and the analysis copy during planning (≈ 3 bytes per sample and channel
+  more than the track). Planning straight from the track (44.1 kHz only) would save the copy.
+- **Open: flacenc 0.5.1 codes 24-bit mono badly.** A 15-minute mono MP3 (written at 24 bit) gives a
+  6.4 GB FLAC (WAV: 119 MB): single 4096-sample frames of hundreds of MB, where verbatim would be
+  12 kB. Each such frame is held 2–3 times while it is written, hence the mono peak. 24-bit stereo is
+  hit less (304 MB FLAC against 238 MB as WAV). Not fixed here, since it changes the output.
