@@ -299,3 +299,18 @@ is built before it is replaced), 12.0 s / 95 MB. Decoded samples and the report 
 between the two writers on the corpus, these three files and three short edge cases (16 files); every
 libFLAC file passes `flac -t`. Output bytes differ from before (no users yet, so no compatibility
 constraint). The server binary is built in `infra/wmark-build.Dockerfile` (bookworm plus cmake).
+
+## Status 2026-12-29 (coarse search)
+
+The coarse sync search (first pass and the tempo × pitch grid) was half folding, half pilot
+correlation. The time-cell box that `fold` applies at the end is a circular correlation with a box,
+so for the coarse search it moved into the pilot spectrum (`Correlator::with_box`, a factor conj(B)
+per column); `fold_cols` only scatters and averages, in f32, with buffers reused per thread. A
+column-major fold was slower (the scatter touches 47 cache lines per frame) and was dropped. The fine
+search and soft bits keep `fold`. A unit test checks the z of both paths (noise with and without a
+pilot, five time scales).
+
+- Detect, 15-minute unmarked MP3, `taskset -c 0,1`: 9.7 → 7.2 s (only the first 120 s are searched).
+- Stress benchmark (`results/earmark_rust_stress_speed.csv`, 10 × 30 s clips, 158 cases): the same
+  1569 of 1580 hits as `earmark_rust_stress_grid.csv`, the same rank for every hit; summed detect
+  time 1076 → 790 s.

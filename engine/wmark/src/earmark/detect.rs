@@ -95,6 +95,21 @@ struct Correlator {
     h: Vec<Vec<Complex32>>,
 }
 
+/// Reused per thread by the coarse search: fold sums and counts, FFT buffers.
+struct Scratch {
+    cols: Vec<f32>,
+    count: Vec<u32>,
+    col: Vec<f32>,
+    spec: Vec<Complex32>,
+    acc: Vec<Complex32>,
+    fft: Vec<Complex32>,
+    sc: Vec<f32>,
+}
+
+thread_local! {
+    static SCRATCH: std::cell::RefCell<Option<Scratch>> = const { std::cell::RefCell::new(None) };
+}
+
 impl Correlator {
     /// p fold bins per block (P, or P / COARSE_DEC for the coarse search).
     fn new(n_f: usize, p: usize) -> Correlator {
@@ -114,6 +129,67 @@ impl Correlator {
             })
             .collect();
         Correlator { p, fwd, inv, h }
+    }
+
+    /// For folds without the time-cell box (`fold_cols`): the circular mean over p / n_t bins that
+    /// `fold` applies is a correlation with a box b, so in the spectrum it is a factor conj(B) on
+    /// every column, taken into the pilot here once.
+    fn with_box(mut self) -> Correlator {
+        let p = self.p;
+        let cell = p / layout::get().n_t;
+        let mut b = vec![0f32; p];
+        b[..cell].iter_mut().for_each(|v| *v = 1.0 / cell as f32);
+        let mut bs = self.fwd.make_output_vec();
+        self.fwd.process(&mut b, &mut bs).unwrap();
+        for h in &mut self.h {
+            for (z, b) in h.iter_mut().zip(&bs) {
+                *z *= b.conj();
+            }
+        }
+        self
+    }
+
+    /// pilot_z of a fold from `fold_cols` (p bins × n_f), with buffers reused per thread.
+    fn pilot_z_cols(&self, cols: &[f32], n_f: usize, sc: &mut Scratch) -> f32 {
+        let p = self.p;
+        sc.acc.iter_mut().for_each(|a| *a = Complex32::new(0.0, 0.0));
+        for f in 0..n_f {
+            for (i, c) in sc.col.iter_mut().enumerate() {
+                *c = cols[i * n_f + f];
+            }
+            self.fwd.process_with_scratch(&mut sc.col, &mut sc.spec, &mut sc.fft).unwrap();
+            for (a, (x, h)) in sc.acc.iter_mut().zip(sc.spec.iter().zip(&self.h[f])) {
+                *a += x * h;
+            }
+        }
+        sc.acc[0].im = 0.0;
+        sc.acc[p / 2].im = 0.0;
+        self.inv.process_with_scratch(&mut sc.acc, &mut sc.sc, &mut sc.fft).unwrap();
+        let mean = sc.sc.iter().map(|&v| v as f64).sum::<f64>() / p as f64;
+        let var = sc.sc.iter().map(|&v| (v as f64 - mean).powi(2)).sum::<f64>() / p as f64;
+        let best = sc.sc.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+        ((best as f64 - mean) / (var.sqrt() + 1e-9)) as f32
+    }
+
+    /// Runs f with this thread's scratch, sized for p bins and n_f columns.
+    fn with_scratch<R>(&self, n_f: usize, f: impl FnOnce(&mut Scratch) -> R) -> R {
+        let p = self.p;
+        SCRATCH.with(|cell| {
+            let mut slot = cell.borrow_mut();
+            if slot.as_ref().is_none_or(|s| s.col.len() != p || s.cols.len() != p * n_f) {
+                let fft_len = self.fwd.get_scratch_len().max(self.inv.get_scratch_len());
+                *slot = Some(Scratch {
+                    cols: vec![0.0; p * n_f],
+                    count: vec![0; p],
+                    col: vec![0.0; p],
+                    spec: self.fwd.make_output_vec(),
+                    acc: self.fwd.make_output_vec(),
+                    fft: vec![Complex32::new(0.0, 0.0); fft_len],
+                    sc: vec![0.0; p],
+                });
+            }
+            f(slot.as_mut().unwrap())
+        })
     }
 
     /// Pilot z-score and block offset of a folded segment g (p × n_f).
@@ -141,6 +217,27 @@ impl Correlator {
         let std = var.sqrt() + 1e-9;
         let (o, best) = sc.iter().enumerate().fold((0, f32::NEG_INFINITY), |(bo, bv), (i, &v)| if v > bv { (i, v) } else { (bo, bv) });
         (((best as f64 - mean) / std) as f32, o)
+    }
+}
+
+/// `fold` without the final time-cell box (p bins × n_f, like `fold`) into sc.cols: the
+/// coarse search's correlator has the box in its pilot (`Correlator::with_box`).
+fn fold_cols(w: &[f32], base: usize, rows: std::ops::Range<usize>, n_f: usize, time_scale: f64, p: usize, sc: &mut Scratch) {
+    let bin_len = (BLOCK / p) as f64;
+    sc.cols.iter_mut().for_each(|v| *v = 0.0);
+    sc.count.iter_mut().for_each(|v| *v = 0);
+    for t in rows {
+        let pos = (t * FINE_HOP) as f64 * time_scale;
+        let bin = ((pos % BLOCK as f64) / bin_len).floor() as usize % p;
+        sc.count[bin] += 1;
+        for (acc, &v) in sc.cols[bin * n_f..(bin + 1) * n_f].iter_mut().zip(&w[(t - base) * n_f..(t - base + 1) * n_f]) {
+            *acc += v;
+        }
+    }
+    for (row, &n) in sc.cols.chunks_exact_mut(n_f).zip(&sc.count) {
+        if n > 1 {
+            row.iter_mut().for_each(|v| *v /= n as f32);
+        }
     }
 }
 
@@ -220,7 +317,18 @@ fn sync_chunk(corr: &Correlator, coarse_corr: &Correlator, w_by_fs: &[Vec<f32>],
         .filter(|r| r.start == start || r.len() as f64 >= MIN_SEGMENT * P as f64)
         .collect();
     let coarse_z = |si: usize, ts: f64| -> f32 {
-        blocks.iter().map(|r| coarse_corr.pilot_z(&fold(&w_by_fs[si], base, r.clone(), n_f, ts, P / COARSE_DEC), n_f).0).sum()
+        coarse_corr.with_scratch(n_f, |sc| {
+            blocks
+                .iter()
+                .map(|r| {
+                    fold_cols(&w_by_fs[si], base, r.clone(), n_f, ts, P / COARSE_DEC, sc);
+                    let cols = std::mem::take(&mut sc.cols);
+                    let z = coarse_corr.pilot_z_cols(&cols, n_f, sc);
+                    sc.cols = cols;
+                    z
+                })
+                .sum()
+        })
     };
     let fine = |kept: &[(usize, f64)]| -> Vec<Hyp> {
         dsp::par_map(kept, |&(si, ts0)| {
@@ -306,7 +414,7 @@ pub fn detect(mono: &[f32]) -> Detection {
     let n_bins = rows.len() / frames.max(1);
     let poolings: Vec<_> = fs_list.iter().map(|&fs| dsp::cell_pooling(n_f, fs, hi.min(N_FFT / 2 + 1))).collect();
     let corr = Correlator::new(n_f, P);
-    let coarse_corr = Correlator::new(n_f, P / COARSE_DEC);
+    let coarse_corr = Correlator::new(n_f, P / COARSE_DEC).with_box();
     let span = CHUNK_BLOCKS * P;
     let mut starts: Vec<usize> = (0..frames)
         .step_by(span)
@@ -357,4 +465,47 @@ pub fn detect(mono: &[f32]) -> Detection {
     let mut seen = HashSet::new();
     let candidates = decoded.into_iter().filter(|(_, b, _)| seen.insert(b.clone())).map(|(_, b, _)| b).take(LIST_SIZE).collect();
     Detection { candidates, segments }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The coarse path (fold without the box, box in the pilot spectrum) gives the z of the
+    /// original path (fold with the box, plain pilot), on noise with an embedded pilot and on pure
+    /// noise, across time scales that leave bins empty or doubled.
+    #[test]
+    fn boxed_coarse_path_matches_fold_and_pilot_z() {
+        let n_f = layout::get().n_f;
+        let (base, rows) = (5, 5..5 + P);
+        let mut seed = 7u32;
+        let mut noise = || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            seed as f32 / u32::MAX as f32 - 0.5
+        };
+        let mut w: Vec<f32> = (0..(P + 20) * n_f).map(|_| noise()).collect();
+        let marked = w.clone();
+        let mut with_pilot = marked;
+        for c in &layout::get().pilot {
+            for k in 0..FPT {
+                let t = base + c.t * FPT + k;
+                with_pilot[(t - base) * n_f + c.f] += 0.3 * c.s;
+            }
+        }
+        let plain = Correlator::new(n_f, P);
+        let boxed = Correlator::new(n_f, P).with_box();
+        for w in [&mut w, &mut with_pilot] {
+            for ts in [1.0, 0.97, 1.0123, 0.8, 1.2] {
+                let want = plain.pilot_z(&fold(w, base, rows.clone(), n_f, ts, P), n_f).0;
+                let got = boxed.with_scratch(n_f, |sc| {
+                    fold_cols(w, base, rows.clone(), n_f, ts, P, sc);
+                    let cols = std::mem::take(&mut sc.cols);
+                    let z = boxed.pilot_z_cols(&cols, n_f, sc);
+                    sc.cols = cols;
+                    z
+                });
+                assert!((want - got).abs() < 1e-3 * want.abs().max(1.0), "ts {ts}: {want} vs {got}");
+            }
+        }
+    }
 }
