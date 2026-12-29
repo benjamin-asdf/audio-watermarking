@@ -88,7 +88,7 @@ pub fn embed(input: &Path, output: &Path, payload: &str) -> Result<EmbedReport> 
     let mut track = audio::decode(input)?;
     let (plan, strength, pilot_z) = earmark::embed::plan_adaptive(&analysis_copy(&track, None)?, &earmark::bits_from_hex(&payload).unwrap());
     for channel in &mut track.channels {
-        *channel = earmark::embed::apply(&plan, channel, track.sample_rate);
+        earmark::embed::apply_in_place(&plan, channel, track.sample_rate);
     }
     drop(plan);
     audio::write(output, &track.channels, track.sample_rate, track.bits.unwrap_or(24))?;

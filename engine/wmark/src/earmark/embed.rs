@@ -110,6 +110,27 @@ pub fn apply(plan: &Plan, channel: &[f32], sr: u32) -> Vec<f32> {
     apply_range(plan, channel, sr, 0..channel.len())
 }
 
+/// Samples per chunk of apply_in_place; far more than a frame (8916 samples at 384 kHz).
+const APPLY_CHUNK: usize = 1 << 20;
+
+/// apply, in place: chunk by chunk, each written back once the next chunk, whose first frames read
+/// the end of it, is done. The same samples as apply, without a second copy of the channel.
+pub fn apply_in_place(plan: &Plan, channel: &mut [f32], sr: u32) {
+    let mut done: Option<(usize, Vec<f32>)> = None;
+    let mut start = 0;
+    while start < channel.len() {
+        let end = (start + APPLY_CHUNK).min(channel.len());
+        let out = apply_range(plan, channel, sr, start..end);
+        if let Some((at, prev)) = done.replace((start, out)) {
+            channel[at..at + prev.len()].copy_from_slice(&prev);
+        }
+        start = end;
+    }
+    if let Some((at, prev)) = done {
+        channel[at..at + prev.len()].copy_from_slice(&prev);
+    }
+}
+
 /// Samples `range` of apply(plan, channel, sr), bit for bit.
 pub fn apply_range(plan: &Plan, channel: &[f32], sr: u32, range: std::ops::Range<usize>) -> Vec<f32> {
     let n_fft = if sr as usize == SR { N_FFT } else { ((N_FFT as f64 * sr as f64 / SR as f64) / 2.0).round() as usize * 2 };
@@ -158,5 +179,17 @@ mod tests {
         let chunked = detect::pilot_strength_of(n, |r| apply_range(&p, &mono, SR as u32, r));
         assert_eq!(whole.len(), 2);
         assert_eq!(whole.iter().map(|z| z.to_bits()).collect::<Vec<_>>(), chunked.iter().map(|z| z.to_bits()).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn apply_in_place_matches_apply() {
+        let n = 2 * APPLY_CHUNK + 12_345;
+        let x: Vec<f32> = (0..n).map(|i| (i as f32 * 0.017).sin() * 0.3 + (((i * 7919) % 1009) as f32 / 1009.0 - 0.5) * 0.2).collect();
+        let p = plan(&x, &[0, 1, 1, 0].repeat(super::super::PAYLOAD_BITS / 4), 1.0);
+        for sr in [SR as u32, 48_000] {
+            let mut y = x.clone();
+            apply_in_place(&p, &mut y, sr);
+            assert!(y.iter().zip(apply(&p, &x, sr)).all(|(a, b)| a.to_bits() == b.to_bits()), "{sr} Hz");
+        }
     }
 }
