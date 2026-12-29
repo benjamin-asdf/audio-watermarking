@@ -203,7 +203,10 @@ pub fn resample_fn(n: usize, at: impl Fn(usize) -> f32, from: u32, to: u32) -> R
         out.extend_from_slice(&r.process(&[&buf[..]], None)?[0]);
         pos += k;
     }
-    Ok(out[delay..delay + want].to_vec())
+    // Trimmed in place: a copy would be a second whole analysis signal.
+    out.truncate(delay + want);
+    out.drain(..delay);
+    Ok(out)
 }
 
 fn quantise(x: f32, bits: u32) -> i32 {
