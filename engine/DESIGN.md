@@ -247,3 +247,85 @@ and reports the duration and 800 waveform peaks. Embedder and detector are untou
   decode). Opus in WebM is not: symphonia has no Opus decoder, and `wmark` says so. The mark itself
   survives Opus at 48–160 kbit/s (4 tracks, decoded by ffmpeg first). A real YouTube upload is
   still untested.
+
+## Status 2026-12-29 (embed memory)
+
+`wmark embed` held several whole-track buffers besides the track itself (marked analysis copy,
+its fine-hop power rows, interleaved i32 samples and their copy, the encoded FLAC stream). Peak memory, 15 minutes,
+two cores (`taskset -c 0,1`, Intel Core i5-14600, Linux 7.3, rustc 1.100.1), output FLAC:
+
+| Input | Before | After | Wall time |
+|:--|:--|:--|:--|
+| 44.1 kHz stereo MP3, 320 kbit/s | 1546 MB | 527 MB | 11.3 → 11.5 s |
+| 48 kHz stereo FLAC, 16 bit | 1462 MB | 552 MB | 11.7 → 11.7 s |
+| 44.1 kHz mono MP3 | 12698 MB | 2683 MB | 18.3 → 17.5 s |
+
+Output bytes and the report (`verified`, `strength`, `pilot_z`) are unchanged on the corpus, the
+three files above and three short edge cases (0.3 s; 10 s mono 48 kHz; 7 s 22.05 kHz 24 bit).
+
+- **FLAC frame by frame** (`audio::write_flac`): flacenc's `encode_with_fixed_block_size` keeps every
+  encoded frame until the end. Now frames are encoded in batches (two per core) and written right
+  away; STREAMINFO (frame sizes, MD5) is patched at the end. Same bytes as before.
+- **Pilot per chunk** (`detect::pilot_strength_of`, `embed::apply_range`): `plan_adaptive` no longer
+  builds the whole marked analysis signal and its power rows at the fine hop; each chunk resynthesises
+  only the samples its frames reach. Bit-identical (`dsp::resynth_range`, `dsp::power_rows_of`, tests).
+- **Apply in place** per chunk, **no source-rate mono mix** before resampling, mono 44.1 kHz tracks
+  analysed without a copy, resampler output trimmed in place.
+- What is left: the track plus the 44.1 kHz mono analysis copy during planning (half the track for
+  stereo). Planning straight from the track (44.1 kHz only) would save the copy.
+- **Open: flacenc 0.5.1 codes 24-bit mono badly.** A 15-minute mono MP3 (written at 24 bit) gives a
+  6.4 GB FLAC (WAV: 119 MB): single 4096-sample frames of hundreds of MB, where verbatim would be
+  12 kB. Each such frame is held 2–3 times while it is written, hence the mono peak. 24-bit stereo is
+  hit less (304 MB FLAC against 238 MB as WAV). Not fixed here, since it changes the output.
+
+## Status 2026-12-29 (FLAC with libFLAC)
+
+FLAC output took 43 % of an embed (4.8 of 11.3 s, 15 minutes stereo, two cores) and flacenc 0.5.1
+mis-codes 24-bit frames that are coded independently (mono, or stereo without a side channel). Its bit
+estimate apparently goes wrong, so LPC wins over verbatim by a wide margin while the frame is huge (cause not
+confirmed). The feature `libflac` (default) writes FLAC with the reference
+encoder (libFLAC 1.5.0 from libflac-sys, built with cmake, level 5, one thread per core). Without it
+(the desktop build, `default-features = false`) flacenc stays, and a frame coded larger than its raw
+samples is coded again verbatim. Embed, 15 minutes, `taskset -c 0,1`, same machine as above:
+
+| Input | Before (flacenc) | libFLAC | Output size |
+|:--|:--|:--|:--|
+| 44.1 kHz stereo MP3, 320 kbit/s | 11.5 s, 1547 MB | 7.4 s, 525 MB | 290 → 163 MB |
+| 44.1 kHz mono MP3 | 20.4 s, 14285 MB | 5.7 s, 333 MB | 6884 → 83 MB |
+| 48 kHz stereo FLAC, 16 bit | 11.8 s, 1462 MB | 7.9 s, 554 MB | 95 → 96 MB |
+
+flacenc with the verbatim fallback: 11.3 s / 188 MB, 10.6 s / 95 MB (peak still 2.6 GB: the bad frame
+is built before it is replaced), 12.0 s / 95 MB. Decoded samples and the report are identical
+between the two writers on the corpus, these three files and three short edge cases (16 files); every
+libFLAC file passes `flac -t`. Output bytes differ from before (no users yet, so no compatibility
+constraint). The server binary is built in `infra/wmark-build.Dockerfile` (bookworm plus cmake).
+
+## Status 2026-12-29 (coarse search)
+
+The coarse sync search (first pass and the tempo × pitch grid) was half folding, half pilot
+correlation. The time-cell box that `fold` applies at the end is a circular correlation with a box,
+so for the coarse search it moved into the pilot spectrum (`Correlator::with_box`, a factor conj(B)
+per column); `fold_cols` only scatters and averages, in f32, with buffers reused per thread. A
+column-major fold was slower (the scatter touches 47 cache lines per frame) and was dropped. The fine
+search and soft bits keep `fold`. A unit test checks the z of both paths (noise with and without a
+pilot, five time scales).
+
+- Detect, 15-minute unmarked MP3, `taskset -c 0,1`: 9.7 → 7.2 s (only the first 120 s are searched).
+- Stress benchmark (`results/earmark_rust_stress_speed.csv`, 10 × 30 s clips, 158 cases): the same
+  1569 of 1580 hits as `earmark_rust_stress_grid.csv`, the same rank for every hit; summed detect
+  time 1076 → 790 s.
+
+## Status 2026-12-29 (embed verification)
+
+`wmark embed` checked its output with the full `detect` (sync search over all scales) on the whole
+re-decoded file, a third of the embed time. Now it decodes only the start (`MAX_DETECT_SECONDS`) and
+reads it at the known alignment (`detect::detect_aligned`: scale 1, block offset from the pilot, the
+same decoding as `detect`). That counts only with a sure pilot (z ≥ `SURE_Z`, the grid pass's skip
+threshold); below it the full `detect` runs as before, so a weak or short mark is not reported more
+readable than the search finds it (a 7 s 22.05 kHz file: aligned yes, `detect` no, report `false` as
+before). Fingerprint and duration come from the written samples in memory (`audio::requantise`), so
+the whole file is not decoded again.
+
+Same `fingerprint`, `duration`, `verified`, `strength`, `pilot_z` as before on the corpus, three
+15-minute files and three short edge cases (16 files). Embed, 15 minutes, `taskset -c 0,1`: stereo
+MP3 6.8 → 4.2 s, mono MP3 5.0 → 2.7 s (peak 333 → 224 MB), 48 kHz stereo FLAC 7.3 → 5.0 s.

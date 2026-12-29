@@ -34,7 +34,7 @@ server then strips it and writes it into the page's `<base href>`.
 | `deploy.env` | Targets (host, root, port, base path, public URL). No secrets. Local override: `deploy.local.env` (gitignored) |
 | `bootstrap.sh` → `remote/bootstrap-origin.sh` | One-time, idempotent server setup (see below) |
 | `deploy.sh` | Build UI + `wmark`, rsync, restart, wait for health (deadline 120 s) |
-| `build-wmark.sh` | Builds `wmark` in `rust:1-bookworm` (needs glibc ≤ 2.36, the server has 2.39) → `build/wmark` |
+| `build-wmark.sh` | Builds `wmark` in `rust:1-bookworm` plus cmake (`wmark-build.Dockerfile`, for libFLAC; needs glibc ≤ 2.36, the server has 2.39) → `build/wmark` |
 | `smoke.sh` → `remote/smoke.py` | End-to-end test on the live service |
 | `logs.sh` | Tail `/opt/earmark/log/app.log` |
 | `remote/earmark.service` | systemd unit (all non-secret config as `Environment=`) |

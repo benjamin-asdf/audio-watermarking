@@ -5,6 +5,7 @@
 use super::{BINS_PER_CELL, BIN_LO};
 use realfft::num_complex::Complex32;
 use realfft::RealFftPlanner;
+use std::ops::Range;
 
 /// Maps f over items on all cores, results in input order (so parallel and sequential runs give
 /// the same output). Sequential on wasm, where threads are not available.
@@ -31,35 +32,52 @@ pub fn frame_count(len: usize, n_fft: usize, hop: usize) -> usize {
     (l + nadd - n_fft) / hop + 1
 }
 
-/// Windowed frame t (zeros outside the signal) into buf.
-fn frame(x: &[f32], t: usize, n_fft: usize, hop: usize, win: &[f32], buf: &mut [f32]) {
-    let start = (t * hop) as isize - (n_fft / 2) as isize;
+/// Windowed frame t (zeros outside the signal) into buf. x holds the samples from x0 on: all of
+/// the signal, or a segment that covers the frame's part of it.
+fn frame(x: &[f32], x0: usize, t: usize, n_fft: usize, hop: usize, win: &[f32], buf: &mut [f32]) {
+    let start = (t * hop) as isize - (n_fft / 2) as isize - x0 as isize;
     for (i, b) in buf.iter_mut().enumerate() {
         let j = start + i as isize;
         *b = if j >= 0 && (j as usize) < x.len() { x[j as usize] * win[i] } else { 0.0 };
     }
 }
 
+/// Samples that frames `frames` reach in a signal of `len` samples (the rest of each frame is
+/// padding).
+pub fn frame_span(frames: &Range<usize>, len: usize, n_fft: usize, hop: usize) -> Range<usize> {
+    if frames.is_empty() {
+        return 0..0;
+    }
+    let lo = (frames.start * hop).saturating_sub(n_fft / 2).min(len);
+    lo..((frames.end - 1) * hop + n_fft - n_fft / 2).min(len).max(lo)
+}
+
 /// Bin-power rows for bins lo..hi (exclusive), one row per frame.
 pub fn power_rows(x: &[f32], n_fft: usize, hop: usize, lo: usize, hi: usize) -> (usize, Vec<f32>) {
+    let frames = frame_count(x.len(), n_fft, hop);
+    (frames, power_rows_of(x, 0, 0..frames, n_fft, hop, lo, hi))
+}
+
+/// power_rows for frames `frames` only, from a segment x of the signal that starts at sample x0
+/// and covers their frame_span: the same rows, bit for bit.
+pub fn power_rows_of(x: &[f32], x0: usize, frames: Range<usize>, n_fft: usize, hop: usize, lo: usize, hi: usize) -> Vec<f32> {
     let win = hann(n_fft);
     let fft = RealFftPlanner::<f32>::new().plan_fft_forward(n_fft);
     let mut buf = fft.make_input_vec();
     let mut spec = fft.make_output_vec();
-    let frames = frame_count(x.len(), n_fft, hop);
     let w = hi - lo;
     // scipy's stft scales by 1/sum(window). Irrelevant after whitening, except next to digital
     // silence, where the +1e-12 floor of log_cells kicks in: keep the prototype's scale there.
     let scale = 1.0 / (win.iter().map(|&v| v as f64).sum::<f64>().powi(2)) as f32;
-    let mut out = vec![0f32; frames * w];
-    for t in 0..frames {
-        frame(x, t, n_fft, hop, &win, &mut buf);
+    let mut out = vec![0f32; frames.len() * w];
+    for (row, t) in out.chunks_exact_mut(w).zip(frames) {
+        frame(x, x0, t, n_fft, hop, &win, &mut buf);
         fft.process(&mut buf, &mut spec).unwrap();
         for k in lo..hi {
-            out[t * w + k - lo] = spec[k].norm_sqr() * scale;
+            row[k - lo] = spec[k].norm_sqr() * scale;
         }
     }
-    (frames, out)
+    out
 }
 
 /// Pooling of bin power into frequency cells whose edges are scaled by freq_scale (pitch search):
@@ -184,7 +202,14 @@ pub fn whiten(e: &[f32], rows: usize, cols: usize, span: usize, normalise: bool)
 
 /// Weighted overlap-add synthesis helper: applies per-frame complex gains and resynthesises one
 /// channel. gain(t, k) gives the linear gain for bin k of frame t.
-pub fn resynth(x: &[f32], n_fft: usize, hop: usize, mut gain: impl FnMut(usize, usize) -> f32) -> Vec<f32> {
+pub fn resynth(x: &[f32], n_fft: usize, hop: usize, gain: impl FnMut(usize, usize) -> f32) -> Vec<f32> {
+    resynth_range(x, n_fft, hop, 0..x.len(), gain)
+}
+
+/// Samples `range` of resynth(x, ...), bit for bit: from the frames that reach them only, which
+/// are added in the same order. gain is called for those frames, in order.
+pub fn resynth_range(x: &[f32], n_fft: usize, hop: usize, range: Range<usize>, mut gain: impl FnMut(usize, usize) -> f32) -> Vec<f32> {
+    let range = range.start.min(x.len())..range.end.min(x.len());
     let win = hann(n_fft);
     let mut planner = RealFftPlanner::<f32>::new();
     let fwd = planner.plan_fft_forward(n_fft);
@@ -197,17 +222,24 @@ pub fn resynth(x: &[f32], n_fft: usize, hop: usize, mut gain: impl FnMut(usize, 
     // positions are final and move to the output. (Whole-track f64 sums took 16 bytes per sample.)
     let mut acc = vec![0f64; n_fft];
     let mut norm = vec![0f64; n_fft];
-    let mut out: Vec<f32> = Vec::with_capacity(x.len());
-    // Padded coordinates start n_fft/2 before the signal.
-    let mut emit = |start: usize, acc: &[f64], norm: &[f64]| {
+    let mut out: Vec<f32> = Vec::with_capacity(range.len());
+    // Padded coordinates start n_fft/2 before the signal. The first frame that reaches the range
+    // starts the sums from zero, like the frame before it would have left them.
+    let p0 = range.start + half;
+    let first = if p0 + 1 > n_fft { (p0 + 1 - n_fft).div_ceil(hop) } else { 0 };
+    let want = range.len();
+    let emit = |out: &mut Vec<f32>, start: usize, acc: &[f64], norm: &[f64]| {
         for (i, (a, n)) in acc.iter().zip(norm).enumerate() {
-            if start + i >= half && out.len() < x.len() {
+            if start + i >= p0 && out.len() < want {
                 out.push(if *n > 1e-10 { (a / n) as f32 } else { 0.0 });
             }
         }
     };
-    for t in 0..frames {
-        frame(x, t, n_fft, hop, &win, &mut buf);
+    for t in first..frames {
+        if out.len() == want {
+            break;
+        }
+        frame(x, 0, t, n_fft, hop, &win, &mut buf);
         fwd.process(&mut buf, &mut spec).unwrap();
         for (k, z) in spec.iter_mut().enumerate() {
             let g = gain(t, k);
@@ -223,14 +255,14 @@ pub fn resynth(x: &[f32], n_fft: usize, hop: usize, mut gain: impl FnMut(usize, 
             acc[i] += (buf[i] / n_fft as f32 * win[i]) as f64;
             norm[i] += (win[i] * win[i]) as f64;
         }
-        emit(t * hop, &acc[..hop], &norm[..hop]);
+        emit(&mut out, t * hop, &acc[..hop], &norm[..hop]);
         for sums in [&mut acc, &mut norm] {
             sums.copy_within(hop.., 0);
             sums[n_fft - hop..].fill(0.0);
         }
     }
-    emit(frames * hop, &acc, &norm);
-    out.resize(x.len(), 0.0);
+    emit(&mut out, frames * hop, &acc, &norm);
+    out.resize(want, 0.0);
     out
 }
 
@@ -251,6 +283,24 @@ mod tests {
         let y = resynth(&x, 1024, 512, |_, _| 1.0);
         let err = x.iter().zip(&y).map(|(a, b)| (a - b).abs()).fold(0f32, f32::max);
         assert!(err < 1e-4, "max error {err}");
+    }
+
+    /// The range versions give the whole-signal results bit for bit.
+    #[test]
+    fn ranges_match_whole_signal() {
+        let x: Vec<f32> = (0..50_000).map(|i| (i as f32 * 0.031).sin() * 0.4 + ((i * 7919 % 1013) as f32 / 1013.0 - 0.5) * 0.1).collect();
+        let gain = |t: usize, k: usize| 1.0 + 0.1 * (((t * 31 + k) % 7) as f32 - 3.0) / 3.0;
+        let bits = |v: &[f32]| v.iter().map(|f| f.to_bits()).collect::<Vec<_>>();
+        let whole = resynth(&x, 1024, 512, gain);
+        for r in [0..0, 0..1, 0..50_000, 1..513, 511..1537, 20_000..20_001, 49_000..50_000, 49_999..50_000, 3_000..40_000] {
+            assert_eq!(bits(&resynth_range(&x, 1024, 512, r.clone(), gain)), bits(&whole[r.clone()]), "resynth {r:?}");
+        }
+        let (frames, rows) = power_rows(&x, 1024, 128, 18, 113);
+        for f in [0..1, 0..frames, 5..9, 100..300, frames - 3..frames] {
+            let reach = frame_span(&f, x.len(), 1024, 128);
+            let seg = power_rows_of(&x[reach.clone()], reach.start, f.clone(), 1024, 128, 18, 113);
+            assert_eq!(bits(&seg), bits(&rows[f.start * 95..f.end * 95]), "rows {f:?}");
+        }
     }
 
     #[test]
