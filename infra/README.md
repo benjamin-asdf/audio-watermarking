@@ -134,6 +134,12 @@ Desktop app pointed at production: `EARMARK_API=https://earmark.benjamin-schwerd
 - **2026-12-20**: Engine with the adaptive embed strength (engine/DESIGN.md, Status 2026-12-11):
   tracks that hold the mark badly are marked up to 2× stronger. Smoke test after the deploy:
   `verified` / `no-watermark`. `infra/build-wmark.sh` now builds in a RAM-backed dir.
+- **2026-12-29**: Branch `store` (licences, API keys, YouTube lookup, queue, purchase IDs, combined
+  tempo+pitch search) and the move to https://earmark.benjamin-schwerdtner.de (`infra/subdomain-setup.sh`,
+  then `deploy.sh`). Extra backup before the deploy; up after ~12 s; smoke test `verified` /
+  `no-watermark`. The old `/earmark/api/` answers like the subdomain, other `/earmark` pages 301 to it.
+  15-minute MP3 (320 kbit/s) on this box with summerfest running: embed 19.5 s, peak 1.6 GB; detect
+  marked 6.6 s, unmarked 13.8 s, peak 0.5 GB.
 
 ## Mail
 
