@@ -36,6 +36,7 @@ server then strips it and writes it into the page's `<base href>`.
 | `deploy.sh` | Build UI + `wmark`, rsync, restart, wait for health (deadline 120 s) |
 | `build-wmark.sh` | Builds `wmark` in `rust:1-bookworm` plus cmake (`wmark-build.Dockerfile`, for libFLAC; needs glibc ≤ 2.36, the server has 2.39) → `build/wmark` |
 | `smoke.sh` → `remote/smoke.py` | End-to-end test on the live service |
+| `perf.sh` → `remote/perf.py` | End-to-end timing: upload files to the embed route, read them back |
 | `logs.sh` | Tail `/opt/earmark/log/app.log` |
 | `remote/earmark.service` | systemd unit (all non-secret config as `Environment=`) |
 | `remote/earmark-site.conf`, `remote/earmark-site-http.conf` | Hetzner nginx sites for the subdomain (443, 80) |
@@ -142,6 +143,11 @@ Desktop app pointed at production: `EARMARK_API=https://earmark.benjamin-schwerd
   marked 6.6 s, unmarked 13.8 s, peak 0.5 GB.
 - **2026-12-29**: summerfest stopped and disabled (data and uploads stay in /opt/summerfest; a copy of
   both is on the owner's PC). Earmark now shares the box only with thought-pump (-Xmx384m).
+- **2026-12-29**: Engine with libFLAC, the faster coarse search and the fast embed verification
+  (engine/DESIGN.md, the four 2026-12-29 sections). Smoke test `verified` / `no-watermark`. `wmark` alone,
+  15-minute MP3: embed stereo 19.5 → 7.9 s (peak 1.6 → 0.54 GB), mono 4.8 s (83 MB FLAC); detect marked
+  6.6 → 5.4 s, unmarked 13.8 → 10.4 s. Through the API (`perf.sh`, 127.0.0.1): 14:50 MP3 embed 8.7 s,
+  detect marked 6.7 s, unmarked 10.6 s; 3-minute MP3 2.8 / 3.8 / 8.1 s.
 
 ## Mail
 
