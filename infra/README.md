@@ -140,6 +140,8 @@ Desktop app pointed at production: `EARMARK_API=https://earmark.benjamin-schwerd
   `no-watermark`. The old `/earmark/api/` answers like the subdomain, other `/earmark` pages 301 to it.
   15-minute MP3 (320 kbit/s) on this box with summerfest running: embed 19.5 s, peak 1.6 GB; detect
   marked 6.6 s, unmarked 13.8 s, peak 0.5 GB.
+- **2026-12-29**: summerfest stopped and disabled (data and uploads stay in /opt/summerfest; a copy of
+  both is on the owner's PC). Earmark now shares the box only with thought-pump (-Xmx384m).
 
 ## Mail
 
