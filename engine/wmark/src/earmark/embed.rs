@@ -91,7 +91,8 @@ pub fn plan_adaptive(mono: &[f32], payload: &[u8]) -> (Plan, f32, f32) {
     let mut last = None;
     for strength in STRENGTHS {
         let p = plan(mono, payload, strength);
-        let mut z = detect::pilot_strength(&apply(&p, mono, SR as u32));
+        // Per chunk of the marked signal, so it is never held whole.
+        let mut z = detect::pilot_strength_of(mono.len(), |r| apply_range(&p, mono, SR as u32, r));
         z.sort_by(f32::total_cmp);
         let z = z.get(z.len() / 2).copied().unwrap_or(0.0);
         last = Some((p, strength, z));
@@ -106,6 +107,11 @@ pub fn plan_adaptive(mono: &[f32], payload: &[u8]) -> (Plan, f32, f32) {
 /// (N_FFT 1024, bins 18..112 in pairs); other rates use a window of the same duration and map each
 /// bin to a cell by frequency, and each frame to a time cell by time.
 pub fn apply(plan: &Plan, channel: &[f32], sr: u32) -> Vec<f32> {
+    apply_range(plan, channel, sr, 0..channel.len())
+}
+
+/// Samples `range` of apply(plan, channel, sr), bit for bit.
+pub fn apply_range(plan: &Plan, channel: &[f32], sr: u32, range: std::ops::Range<usize>) -> Vec<f32> {
     let n_fft = if sr as usize == SR { N_FFT } else { ((N_FFT as f64 * sr as f64 / SR as f64) / 2.0).round() as usize * 2 };
     let hop = n_fft / 2;
     let bin_hz = sr as f64 / n_fft as f64;
@@ -123,7 +129,7 @@ pub fn apply(plan: &Plan, channel: &[f32], sr: u32) -> Vec<f32> {
         .collect();
     let mut gains: Vec<f32> = Vec::new();
     let mut last_tc = usize::MAX;
-    dsp::resynth(channel, n_fft, hop, |t, k| {
+    dsp::resynth_range(channel, n_fft, hop, range, |t, k| {
         let tc = ((t * hop) as f64 * SR as f64 / sr as f64 / TU as f64).floor() as usize;
         let tc = tc.min(plan.n_tc - 1);
         if tc != last_tc {
@@ -135,4 +141,22 @@ pub fn apply(plan: &Plan, channel: &[f32], sr: u32) -> Vec<f32> {
             None => 1.0,
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// plan_adaptive measures the pilot per chunk of the marked signal; the result is the one of
+    /// the whole marked signal.
+    #[test]
+    fn chunked_pilot_strength_matches_whole() {
+        let n = 2 * 4 * super::super::BLOCK + 300_000;
+        let mono: Vec<f32> = (0..n).map(|i| (i as f32 * 0.021).sin() * 0.3 + (((i * 7919) % 1009) as f32 / 1009.0 - 0.5) * 0.2).collect();
+        let p = plan(&mono, &[1, 0, 1, 1].repeat(super::super::PAYLOAD_BITS / 4), 1.0);
+        let whole = detect::pilot_strength(&apply(&p, &mono, SR as u32));
+        let chunked = detect::pilot_strength_of(n, |r| apply_range(&p, &mono, SR as u32, r));
+        assert_eq!(whole.len(), 2);
+        assert_eq!(whole.iter().map(|z| z.to_bits()).collect::<Vec<_>>(), chunked.iter().map(|z| z.to_bits()).collect::<Vec<_>>());
+    }
 }
