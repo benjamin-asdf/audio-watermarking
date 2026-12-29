@@ -94,21 +94,28 @@ pub fn embed(input: &Path, output: &Path, payload: &str) -> Result<EmbedReport> 
         earmark::embed::apply_in_place(&plan, channel, track.sample_rate);
     }
     drop(plan);
-    audio::write(output, &track.channels, track.sample_rate, track.bits.unwrap_or(24))?;
+    let bits = track.bits.unwrap_or(24);
+    audio::write(output, &track.channels, track.sample_rate, bits)?;
+    // Fingerprint and duration of what was written: the samples as the file holds them.
+    for channel in &mut track.channels {
+        audio::requantise(channel, bits);
+    }
+    let fingerprint = audio::fingerprint(&track)?;
+    let duration = track.duration();
     drop(track);
 
-    let check = audio::decode(output)?;
-    let verified = candidates(&check)?.iter().any(|c| c.payload == payload);
-    Ok(EmbedReport {
-        output: output.to_path_buf(),
-        payload,
-        verified,
-        strength,
-        pilot_z,
-        sha256: sha256_file(output)?,
-        fingerprint: audio::fingerprint(&check)?,
-        duration: check.duration(),
-    })
+    // The file is read back (its start, as `detect` reads it) and decoded at the known alignment.
+    let check = audio::decode_up_to(output, MAX_DETECT_SECONDS)?;
+    let wanted = earmark::bits_from_hex(&payload).unwrap();
+    // A sure pilot settles it fast; a weak one gets the full search, as a clip would.
+    let analysed = analysis_copy(&check, Some(MAX_DETECT_SECONDS))?;
+    let (aligned, z) = earmark::detect::detect_aligned(&analysed);
+    let verified = if z >= earmark::detect::SURE_Z && aligned.contains(&wanted) {
+        true
+    } else {
+        earmark::detect::detect(&analysed).candidates.contains(&wanted)
+    };
+    Ok(EmbedReport { output: output.to_path_buf(), payload, verified, strength, pilot_z, sha256: sha256_file(output)?, fingerprint, duration })
 }
 
 /// Reads the mark. Of a track beyond the length limit only the start is read (and fingerprinted).

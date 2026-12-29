@@ -214,6 +214,14 @@ fn quantise(x: f32, bits: u32) -> i32 {
     (x.clamp(-1.0, 1.0) * max).round() as i32
 }
 
+/// The samples as `write` stores them at `bits` and `decode` reads them back (q / 2^(bits-1)).
+pub fn requantise(channel: &mut [f32], bits: u32) {
+    let scale = (1u64 << (bits - 1)) as f64;
+    for v in channel {
+        *v = (quantise(*v, bits) as f64 / scale) as f32;
+    }
+}
+
 /// Writes .wav or .flac (by extension) at the given bit depth (16 or 24).
 pub fn write(path: &Path, channels: &[Vec<f32>], sample_rate: u32, bits: u32) -> Result<()> {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();

@@ -314,3 +314,18 @@ pilot, five time scales).
 - Stress benchmark (`results/earmark_rust_stress_speed.csv`, 10 × 30 s clips, 158 cases): the same
   1569 of 1580 hits as `earmark_rust_stress_grid.csv`, the same rank for every hit; summed detect
   time 1076 → 790 s.
+
+## Status 2026-12-29 (embed verification)
+
+`wmark embed` checked its output with the full `detect` (sync search over all scales) on the whole
+re-decoded file, a third of the embed time. Now it decodes only the start (`MAX_DETECT_SECONDS`) and
+reads it at the known alignment (`detect::detect_aligned`: scale 1, block offset from the pilot, the
+same decoding as `detect`). That counts only with a sure pilot (z ≥ `SURE_Z`, the grid pass's skip
+threshold); below it the full `detect` runs as before, so a weak or short mark is not reported more
+readable than the search finds it (a 7 s 22.05 kHz file: aligned yes, `detect` no, report `false` as
+before). Fingerprint and duration come from the written samples in memory (`audio::requantise`), so
+the whole file is not decoded again.
+
+Same `fingerprint`, `duration`, `verified`, `strength`, `pilot_z` as before on the corpus, three
+15-minute files and three short edge cases (16 files). Embed, 15 minutes, `taskset -c 0,1`: stereo
+MP3 6.8 → 4.2 s, mono MP3 5.0 → 2.7 s (peak 333 → 224 MB), 48 kHz stereo FLAC 7.3 → 5.0 s.

@@ -45,6 +45,8 @@ const MARGIN: usize = 9 * FPT;
 /// cost what they did before, unmarked files and combined changes pay for the grid.
 const GRID_FS_EVERY: usize = 2;
 const GRID_SKIP_Z: f32 = 6.5;
+/// A pilot this strong is a sure hit for `detect` too (it then skips the grid pass).
+pub const SURE_Z: f32 = GRID_SKIP_Z;
 /// Sync hypotheses kept from the grid pass.
 const GRID_KEEP: usize = 2;
 const GRID_CHUNKS: usize = 2;
@@ -393,6 +395,54 @@ pub fn pilot_strength_of(len: usize, samples: impl Fn(std::ops::Range<usize>) ->
         let w = dsp::whiten(&e, end - base, n_f, FPT, true);
         corr.pilot_z(&fold(&w, base, s..stop, n_f, 1.0, P), n_f).0
     })
+}
+
+/// Candidates at the known alignment (the embedder's: no scale search, block start where the
+/// signal starts; the block offset still comes from the pilot): what `wmark embed` checks on the file
+/// it wrote, in a fraction of the time `detect` takes. Per chunk the pilot-weighted soft bits, decoded
+/// combined and per chunk like in `detect`. Also returns the best chunk's pilot z: below
+/// SURE_Z the result says less than `detect` would (a weak or short mark the search may miss).
+pub fn detect_aligned(mono: &[f32]) -> (Vec<Vec<u8>>, f32) {
+    let n_f = layout::get().n_f;
+    let hi = BIN_LO + BINS_PER_CELL * n_f + 1;
+    let len = mono.len();
+    let frames = dsp::frame_count(len, N_FFT, FINE_HOP);
+    if frames == 0 {
+        return (Vec::new(), 0.0);
+    }
+    let pool = dsp::cell_pooling(n_f, 1.0, hi);
+    let corr = Correlator::new(n_f, P);
+    let span = CHUNK_BLOCKS * P;
+    let mut starts: Vec<usize> = (0..frames).step_by(span).filter(|&s| ((frames.min(s + span) - s) as f64) >= MIN_SEGMENT * P as f64).collect();
+    if starts.is_empty() {
+        starts.push(0);
+    }
+    let chunks: Vec<(f32, Vec<f32>)> = dsp::par_map(&starts, |&s| {
+        let stop = frames.min(s + span);
+        let (base, end) = (s.saturating_sub(MARGIN), frames.min(stop + MARGIN));
+        let reach = dsp::frame_span(&(base..end), len, N_FFT, FINE_HOP);
+        let rows = dsp::power_rows_of(&mono[reach.clone()], reach.start, base..end, N_FFT, FINE_HOP, BIN_LO, hi);
+        let e = dsp::log_cells_fast(&rows, end - base, BIN_LO, &pool);
+        let w = dsp::whiten(&e, end - base, n_f, FPT, true);
+        let g = fold(&w, base, s..stop, n_f, 1.0, P);
+        let (z, o) = corr.pilot_z(&g, n_f);
+        (z, soft_bits(&g, o, n_f))
+    });
+    let mut total = vec![0f32; CODED_BITS];
+    let mut decoded: Vec<(f32, Vec<u8>, f32)> = Vec::new();
+    for (z, sb) in chunks.iter().filter(|(z, _)| *z >= Z_MIN) {
+        for (t, v) in total.iter_mut().zip(sb) {
+            *t += z * v;
+        }
+        decoded.extend(code::list_viterbi(&normalise(sb)).into_iter().take(PER_DECODE).map(|(m, b)| (m, b, *z)));
+    }
+    if total.iter().any(|&v| v != 0.0) {
+        decoded.extend(code::list_viterbi(&normalise(&total)).into_iter().take(PER_DECODE).map(|(m, b)| (m, b, f32::INFINITY)));
+    }
+    decoded.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.2.total_cmp(&a.2)));
+    let mut seen = HashSet::new();
+    let best = chunks.iter().map(|c| c.0).fold(0.0, f32::max);
+    (decoded.into_iter().filter(|(_, b, _)| seen.insert(b.clone())).map(|(_, b, _)| b).take(LIST_SIZE).collect(), best)
 }
 
 pub struct Detection {
