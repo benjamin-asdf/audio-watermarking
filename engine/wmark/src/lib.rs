@@ -13,6 +13,7 @@ pub mod preview;
 use anyhow::{bail, Result};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 /// Detection looks at most at this much audio (memory stays bounded for whole albums; the mark
@@ -58,13 +59,17 @@ fn sha256_file(path: &Path) -> Result<String> {
     Ok(hasher.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
-fn analysis_copy(a: &audio::Audio, max_seconds: Option<f64>) -> Result<Vec<f32>> {
-    let samples = max_seconds.map_or(usize::MAX, |s| (s * a.sample_rate as f64) as usize);
-    let mono = a.mono_start(samples);
-    if a.sample_rate == earmark::SR as u32 {
-        return Ok(mono);
-    }
-    audio::resample(&mono, a.sample_rate, earmark::SR as u32)
+/// The 44.1 kHz mono analysis copy; of a mono 44.1 kHz track, the track itself (the mix of one
+/// channel is that channel). Other tracks are mixed down while they are resampled, so the mix
+/// at the source rate is not held as well.
+fn analysis_copy(a: &audio::Audio, max_seconds: Option<f64>) -> Result<Cow<'_, [f32]>> {
+    let samples = a.channels[0].len().min(max_seconds.map_or(usize::MAX, |s| (s * a.sample_rate as f64) as usize));
+    let at_sr = a.sample_rate == earmark::SR as u32;
+    Ok(match a.channels.len() {
+        1 if at_sr => Cow::Borrowed(&a.channels[0][..samples]),
+        _ if at_sr => Cow::Owned(a.mono_start(samples)),
+        _ => Cow::Owned(audio::resample_fn(samples, |i| a.mono_at(i), a.sample_rate, earmark::SR as u32)?),
+    })
 }
 
 fn candidates(a: &audio::Audio) -> Result<Vec<Candidate>> {

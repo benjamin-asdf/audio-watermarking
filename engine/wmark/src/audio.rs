@@ -33,8 +33,13 @@ impl Audio {
 
     /// The first `samples` samples as mono.
     pub fn mono_start(&self, samples: usize) -> Vec<f32> {
-        let n = self.channels.len() as f32;
-        (0..self.channels[0].len().min(samples)).map(|i| self.channels.iter().map(|c| c[i]).sum::<f32>() / n).collect()
+        (0..self.channels[0].len().min(samples)).map(|i| self.mono_at(i)).collect()
+    }
+
+    /// Mono sample i.
+    #[inline]
+    pub fn mono_at(&self, i: usize) -> f32 {
+        self.channels.iter().map(|c| c[i]).sum::<f32>() / self.channels.len() as f32
     }
 }
 
@@ -169,14 +174,22 @@ fn decode_with(path: &Path, max_seconds: f64, whole: bool) -> Result<Audio> {
 
 /// Resamples one channel (used for the 44.1 kHz analysis copy).
 pub fn resample(x: &[f32], from: u32, to: u32) -> Result<Vec<f32>> {
-    use rubato::{FftFixedIn, Resampler};
     if from == to {
         return Ok(x.to_vec());
+    }
+    resample_fn(x.len(), |i| x[i], from, to)
+}
+
+/// resample of the n samples at(0..n), which need not exist as a slice (the mono mix of a track).
+pub fn resample_fn(n: usize, at: impl Fn(usize) -> f32, from: u32, to: u32) -> Result<Vec<f32>> {
+    use rubato::{FftFixedIn, Resampler};
+    if from == to {
+        return Ok((0..n).map(at).collect());
     }
     let chunk = 1024;
     let mut r = FftFixedIn::<f32>::new(from as usize, to as usize, chunk, 2, 1)?;
     let delay = r.output_delay();
-    let want = (x.len() as f64 * to as f64 / from as f64).round() as usize;
+    let want = (n as f64 * to as f64 / from as f64).round() as usize;
     let mut out = Vec::with_capacity(want + delay + 2 * chunk);
     // Full chunks only; the tail and the filter flush are zero-padded chunks. (process_partial
     // fails with "Insufficient buffer size 0" when it is handed an empty tail, i.e. whenever the
@@ -184,11 +197,11 @@ pub fn resample(x: &[f32], from: u32, to: u32) -> Result<Vec<f32>> {
     let mut pos = 0;
     let mut buf = vec![0f32; chunk];
     while out.len() < want + delay {
-        let n = chunk.min(x.len().saturating_sub(pos));
-        buf[..n].copy_from_slice(&x[pos..pos + n]);
-        buf[n..].fill(0.0);
+        let k = chunk.min(n.saturating_sub(pos));
+        buf.iter_mut().zip(pos..pos + k).for_each(|(b, i)| *b = at(i));
+        buf[k..].fill(0.0);
         out.extend_from_slice(&r.process(&[&buf[..]], None)?[0]);
-        pos += n;
+        pos += k;
     }
     Ok(out[delay..delay + want].to_vec())
 }
