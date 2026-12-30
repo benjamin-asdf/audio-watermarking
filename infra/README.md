@@ -148,6 +148,9 @@ Desktop app pointed at production: `EARMARK_API=https://earmark.benjamin-schwerd
   15-minute MP3: embed stereo 19.5 → 7.9 s (peak 1.6 → 0.54 GB), mono 4.8 s (83 MB FLAC); detect marked
   6.6 → 5.4 s, unmarked 13.8 → 10.4 s. Through the API (`perf.sh`, 127.0.0.1): 14:50 MP3 embed 8.7 s,
   detect marked 6.7 s, unmarked 10.6 s; 3-minute MP3 2.8 / 3.8 / 8.1 s.
+- **2026-12-30**: Grid pass on every 2nd time scale and the first chunk only (stress benchmark unchanged,
+  1569/1580). Smoke test `verified` / `no-watermark`. Through the API: detect unmarked 3-minute MP3
+  8.1 → 4.9 s, 14:50 MP3 10.6 → 7.3 s; embed and detect marked unchanged (2.5 / 3.9 s, 8.9 / 6.5 s).
 
 ## Mail
 
